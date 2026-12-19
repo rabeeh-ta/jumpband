@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f2e4">
+  <meta name="description" content="Jump rope analytics from your ankle band: jumps, speed, rhythm, double unders.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Jump">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Jump</title>
+  <script>
+    // Theme + palette before first paint. Theme: 'auto' follows the phone, or a saved 'light' / 'dark'.
+    // Palette: sakura (default) · twilight · matcha · neon. Both live as data-* on <html>.
+    (() => {
+      const BG = {
+        sakura: { light: '#f8f2e4', dark: '#141726' },
+        twilight: { light: '#f7f1ec', dark: '#16142a' },
+        matcha: { light: '#f4f1e5', dark: '#121814' },
+        neon: { light: '#f4f2f7', dark: '#0d0c1b' },
+      };
+      const root = document.documentElement;
+      const mq = matchMedia('(prefers-color-scheme: dark)');
+      const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+      const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+      const mode = () => { const m = get('theme'); return m === 'light' || m === 'dark' ? m : 'auto'; };
+      const palette = () => { const p = get('palette'); return p in BG ? p : 'sakura'; };
+      const glow = () => get('glow') !== 'off'; // the soft light at the top of the screen (dark mode)
+      const apply = () => {
+        const m = mode();
+        const t = m === 'auto' ? (mq.matches ? 'dark' : 'light') : m;
+        const p = palette();
+        root.dataset.theme = t;
+        root.dataset.palette = p;
+        if (glow()) delete root.dataset.glow; else root.dataset.glow = 'off';
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BG[p][t]);
+      };
+      apply();
+      mq.addEventListener?.('change', apply);
+      window.jumpTheme = {
+        mode,
+        palette,
+        palettes: Object.keys(BG),
+        set(m) { put('theme', m === 'auto' ? null : m); apply(); },
+        setPalette(p) { if (p in BG) { put('palette', p === 'sakura' ? null : p); apply(); } },
+        glow,
+        setGlow(on) { put('glow', on ? null : 'off'); apply(); },
+      };
+    })();
+  </script>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <button class="logo" data-act="cycle-theme" aria-label="Jump. Tap to switch theme: auto, light or dark">
+      <svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M11 30.5C11 9.5 24.5 7.5 24 24S37 38.5 37 17.5" stroke="var(--ink)" stroke-width="3.3" stroke-linecap="round" fill="none"/><rect x="7.30" y="30.50" width="7.4" height="15" rx="3.7" fill="var(--accent)"/><rect x="6.70" y="30.80" width="8.6" height="2" rx="1" fill="var(--c-jump)"/><rect x="33.30" y="2.50" width="7.4" height="15" rx="3.7" fill="var(--accent)"/><rect x="32.70" y="15.20" width="8.6" height="2" rx="1" fill="var(--c-jump)"/></svg>
+      <span class="logo-name">Jump</span>
+    </button>
+    <div class="top-end">
+      <button id="connPill" class="conn idle" data-tab="band" aria-label="Band connection and settings"><i></i><span>Connect</span></button>
+      <button class="icon-btn" data-tab="band" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.87 5.12L10.15 2.89H13.85L14.13 5.12L15.36 5.63L17.14 4.25L19.75 6.86L18.37 8.64L18.88 9.87L21.11 10.15V13.85L18.88 14.13L18.37 15.36L19.75 17.14L17.14 19.75L15.36 18.37L14.13 18.88L13.85 21.11H10.15L9.87 18.88L8.64 18.37L6.86 19.75L4.25 17.14L5.63 15.36L5.12 14.13L2.89 13.85V10.15L5.12 9.87L5.63 8.64L4.25 6.86L6.86 4.25L8.64 5.63Z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="view"></main>
+
+  <nav class="nav" aria-label="Main">
+    <button class="nav-btn" data-tab="today" aria-label="Today">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M13.4 4.1A8 8 0 0 1 19.9 13.4"/><path d="M18.1 17.1A8 8 0 0 1 6.9 18.1"/><path d="M4.5 14.7A8 8 0 0 1 9.3 4.5"/></svg>
+    </button>
+    <button class="nav-btn" data-tab="history" aria-label="History">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
+    </button>
+    <button id="fab" class="fab" data-act="fab" aria-label="Connect the band, or share the session">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button class="nav-btn" data-tab="skills" aria-label="Skills">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.7 14V9a3.15 3.15 0 0 1 6.3 0v6a3.15 3.15 0 0 0 6.3 0v-5"/><rect x="3.6" y="14" width="4.2" height="7.5" rx="2.1"/><rect x="16.2" y="2.5" width="4.2" height="7.5" rx="2.1"/></svg>
+    </button>
+    <button class="nav-btn" data-tab="profile" aria-label="Profile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.8 20.2c1.1-3.7 3.9-5.8 7.2-5.8s6.1 2.1 7.2 5.8"/></svg>
+    </button>
+  </nav>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Jump: an ankle-worn jump rope tracker</title>
+  <meta name="description" content="A small motion sensor on your ankle and a phone app that counts your jump rope sessions: jumps, speed, sets, double unders and rest. Open source.">
+  <meta http-equiv="refresh" content="0; url=./app/">
+  <link rel="canonical" href="https://rabeeh-ta.github.io/jumpband/app/">
+  <meta name="theme-color" content="#f8f2e4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141726" media="(prefers-color-scheme: dark)">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Jump">
+  <meta property="og:title" content="Jump: an ankle-worn jump rope tracker">
+  <meta property="og:description" content="A small motion sensor on your ankle and a phone app that counts jumps, speed, sets and double unders. Open source.">
+  <meta property="og:url" content="https://rabeeh-ta.github.io/jumpband/">
+  <meta property="og:image" content="https://rabeeh-ta.github.io/jumpband/site/img/og-share-card.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1080">
+  <meta property="og:image:height" content="1350">
+  <meta property="og:image:alt" content="A Jump share card: 1,482 jumps and 52 double unders in a sample session.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Jump: an ankle-worn jump rope tracker">
+  <meta name="twitter:description" content="A small motion sensor on your ankle and a phone app that counts jumps, speed, sets and double unders. Open source.">
+  <meta name="twitter:image" content="https://rabeeh-ta.github.io/jumpband/site/img/og-share-card.jpg">
+
+  <link rel="icon" href="app/assets/icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="app/assets/icons/apple-touch-icon.png">
+  <script>location.replace('./app/' + location.search + location.hash);</script>
+  <style>
+    @font-face {
+      font-family: 'Manrope';
+      src: url('app/assets/fonts/manrope-latin.woff2') format('woff2');
+      font-weight: 400 800;
+      font-display: swap;
+    }
+    :root {
+      color-scheme: light dark;
+      --bg: #f8f2e4;
+      --ink: #1b1a17;
+      --on-ink: #f8f2e4;
+      --accent: #f5badb;
+      --c-jump: #f5da72;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #141726; --ink: #f3ede1; --on-ink: #15172a; --accent: #ffb2d9; --c-jump: #ffdd75; }
+    }
+    html, body { height: 100%; margin: 0; background: var(--bg); }
+    body {
+      display: grid;
+      place-items: center;
+      color: var(--ink);
+      font: 600 16px / 1.4 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    main { display: grid; justify-items: center; gap: 28px; padding: 24px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 32px; font-weight: 800; letter-spacing: -0.035em; }
+    .brand svg { width: 56px; height: 56px; }
+    a {
+      display: inline-flex; align-items: center; min-height: 52px; padding: 0 28px;
+      border-radius: 999px; background: var(--ink); color: var(--on-ink);
+      font-weight: 700; letter-spacing: -0.012em; text-decoration: none;
+    }
+    a:focus-visible { outline: 2.5px solid var(--ink); outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 30.5C11 9.5 24.5 7.5 24 24S37 38.5 37 17.5" stroke="var(--ink)" stroke-width="3.3" stroke-linecap="round" fill="none"/><rect x="7.30" y="30.50" width="7.4" height="15" rx="3.7" fill="var(--accent)"/><rect x="6.70" y="30.80" width="8.6" height="2" rx="1" fill="var(--c-jump)"/><rect x="33.30" y="2.50" width="7.4" height="15" rx="3.7" fill="var(--accent)"/><rect x="32.70" y="15.20" width="8.6" height="2" rx="1" fill="var(--c-jump)"/></svg>
+      <span>Jump</span>
+    </div>
+    <a href="./app/">Open Jump</a>
+  </main>
+</body>
+</html>

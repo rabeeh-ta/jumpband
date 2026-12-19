@@ -1,0 +1,17 @@
+# Build output and tooling caches
+.pio/
+.cache/
+compile_commands.json
+
+# Local-only folders
+backup/
+previews/
+app/assets/raw/
+
+# Band recordings stay private; only the scripts are published
+recordings/*
+!recordings/read_band.py
+!recordings/run_detector.mjs
+
+# OS
+.DS_Store
