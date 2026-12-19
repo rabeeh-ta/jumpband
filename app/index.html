@@ -26,7 +26,7 @@
       const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
       const mode = () => { const m = get('theme'); return m === 'light' || m === 'dark' ? m : 'auto'; };
       const palette = () => { const p = get('palette'); return p in BG ? p : 'sakura'; };
-      const glow = () => get('glow') !== 'off'; // the soft light at the top of the screen (dark mode)
+      const glow = () => get('glow') === 'on'; // the soft light at the top of the screen (dark mode): off unless switched on
       const apply = () => {
         const m = mode();
         const t = m === 'auto' ? (mq.matches ? 'dark' : 'light') : m;
@@ -45,7 +45,7 @@
         set(m) { put('theme', m === 'auto' ? null : m); apply(); },
         setPalette(p) { if (p in BG) { put('palette', p === 'sakura' ? null : p); apply(); } },
         glow,
-        setGlow(on) { put('glow', on ? null : 'off'); apply(); },
+        setGlow(on) { put('glow', on ? 'on' : null); apply(); },
       };
     })();
   </script>
@@ -54,6 +54,7 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <link rel="preload" href="assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/welcome.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>

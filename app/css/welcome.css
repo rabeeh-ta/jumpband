@@ -1,0 +1,1117 @@
+/* ==========================================================================
+   Welcome screen (the landing page), js/welcome.js
+   Shown before the band is connected. Everything is scoped under .welcome;
+   body.is-welcome hides the app chrome while it shows. Tokens come from
+   style.css, so it follows every theme and palette. Flat colour only: no
+   gradients, no glows.
+   First screen (.w-top), then short sections (.w-sec) that scroll in.
+   Art: the Today ring mid-session (dotted dial, thick round-capped arcs,
+   the "now" dot) with the character jumping in the middle and the ring
+   badges as metric discs: time (jump), double unders (rest), speed (move).
+   ========================================================================== */
+
+/* ---------- app chrome while the welcome shows ---------- */
+body.is-welcome .top,
+body.is-welcome .nav,
+body.is-welcome #connPill {
+  display: none;
+}
+body.is-welcome {
+  background: var(--bg); /* flat: no glow behind the landing page */
+}
+body.is-welcome #view {
+  max-width: none;
+  padding: 0;
+}
+body.is-welcome #view.enter {
+  animation: none; /* the welcome has its own entrance */
+}
+body.is-welcome #toast {
+  bottom: calc(var(--s-6) + env(safe-area-inset-bottom));
+}
+/* After leaveWelcome(): header and nav ease in as the app appears. */
+body.welcome-arrive:not(.is-welcome) .top {
+  animation: w-fade var(--dur-3) var(--ease) both;
+}
+body.welcome-arrive:not(.is-welcome) .nav {
+  animation: w-nav-in var(--dur-3) var(--ease) both;
+}
+
+/* ---------- layout ---------- */
+.welcome {
+  --w-art: min(100cqw - var(--s-4), 87cqh, 440px);
+  --w-title: 46px;
+  --w-h2: var(--t-h1);
+  --w-cta: 56px;
+  position: relative;
+}
+.w-top {
+  position: relative;
+  min-height: 100dvh;
+  max-width: var(--col);
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + var(--s-4)) var(--gutter) calc(env(safe-area-inset-bottom) + var(--s-3));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.w-art {
+  /* fills whatever height the words leave; the stage sizes itself from that box */
+  flex: 1 1 0;
+  min-height: 300px;
+  align-self: stretch;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: var(--s-2) 0 var(--s-3);
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+/* spare height: 3 parts above the art, 2 below, so it sits near the words */
+.w-art::before,
+.w-art::after {
+  content: '';
+  flex: 3 1 0;
+}
+.w-art::after {
+  flex-grow: 2;
+}
+.w-body {
+  width: 100%;
+  max-width: 372px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ---------- art ----------
+   The stage is 100 × 115 (cqi = 1% of its width). The ring sits low; the
+   character stands in front of it, rope arching over the top, feet (and the
+   band) breaking out below. */
+.w-stage {
+  position: relative;
+  width: var(--w-art);
+  flex: none;
+  aspect-ratio: 100 / 115;
+  container-type: inline-size;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.w-disc {
+  position: absolute;
+  left: 20cqi;
+  top: 35cqi;
+  width: 60cqi;
+  height: 60cqi;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 38%, var(--bg));
+  animation: w-pop var(--dur-3) var(--ease) both;
+}
+[data-theme='dark'] .w-disc {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+}
+.w-ring {
+  position: absolute;
+  left: 0;
+  top: 15cqi;
+  width: 100cqi;
+  height: 100cqi;
+  overflow: visible;
+}
+.w-arc {
+  fill: none;
+  stroke-width: 30;
+  stroke-linecap: round;
+  animation: w-arc 700ms var(--ease) both;
+}
+.w-trace {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  opacity: 0.28;
+  animation: w-arc 900ms var(--ease) 150ms both;
+}
+.w-now {
+  fill: var(--ink);
+  animation: w-pop var(--dur-2) var(--ease) 900ms both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.w-hero {
+  position: absolute;
+  left: 15.8cqi;
+  top: 0;
+  width: 68.4cqi;
+  height: 115cqi;
+  animation: w-rise var(--dur-3) var(--ease) 80ms both;
+}
+.w-hero img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  animation: w-hop 1.5s ease-in-out 900ms infinite;
+}
+.w-orb {
+  position: absolute;
+  width: 16cqi;
+  height: 16cqi;
+  margin: -8cqi 0 0 -8cqi;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--on-c);
+  box-shadow: 0 0 0 4px var(--bg);
+  animation:
+    w-pop var(--dur-3) var(--ease) both,
+    w-float 3.6s ease-in-out infinite;
+}
+.w-orb svg {
+  width: 44%;
+  height: 44%;
+}
+.w-orb b {
+  font-size: 6.4cqi;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+/* stickers either side of the rope arch: double unders (rest colour), speed (move colour) */
+.w-orb-du {
+  left: 88cqi;
+  top: 22cqi;
+  background: var(--c-rest);
+  animation-delay: 640ms, 2.4s;
+}
+.w-orb-speed {
+  left: 11cqi;
+  top: 34cqi;
+  background: var(--c-move);
+  animation-delay: 760ms, 0.6s;
+}
+
+/* ---------- text ---------- */
+.w-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-left: calc(var(--s-2) * -1); /* optical: the mark is lighter than the word */
+  font-size: var(--w-title);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+.w-mark {
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+}
+.w-line {
+  margin-top: var(--s-3);
+  max-width: 30ch;
+  color: var(--muted);
+  font-size: var(--t-h3);
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: var(--track-snug);
+  text-wrap: balance;
+}
+.w-chips {
+  list-style: none;
+  margin: var(--s-4) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-2);
+}
+.w-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--chip);
+  padding: 0 var(--s-3) 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--fill);
+  color: var(--ink-2);
+  font-size: var(--t-caption);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.w-chips li::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot-c);
+}
+.w-chips .w-jump {
+  --dot-c: var(--c-jump);
+}
+.w-chips .w-du {
+  --dot-c: var(--c-rest);
+}
+.w-chips .w-off {
+  --dot-c: var(--c-progress);
+}
+
+/* ---------- actions ---------- */
+.w-actions {
+  width: 100%;
+  margin-top: var(--s-6);
+  display: grid;
+  gap: var(--s-2);
+}
+.w-connect {
+  width: 100%;
+  height: var(--w-cta);
+  font-size: var(--t-h3);
+}
+.w-connect svg {
+  width: var(--icon);
+  height: var(--icon);
+}
+.welcome .w-connect:disabled {
+  opacity: 1; /* connecting: stays solid, the spinner says it is working */
+}
+.w-spin {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-left: calc(var(--s-1) * -1);
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: w-spin 0.8s linear infinite;
+}
+.w-install {
+  width: 100%;
+}
+.w-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: var(--w-cta);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-tile);
+  background: var(--fill);
+  color: var(--ink-2);
+  font-size: var(--t-label);
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: left;
+}
+.w-note span {
+  text-wrap: balance;
+}
+.w-note svg,
+.w-ios svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+.w-ios {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--ctl-sm);
+  color: var(--ink-2);
+  font-size: var(--t-label);
+  font-weight: 700;
+}
+.w-skip {
+  justify-self: center;
+  min-height: var(--tap);
+  padding: 0 var(--s-4);
+  border-radius: var(--r-pill);
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  transition: color var(--dur-2);
+}
+.w-skip:hover {
+  color: var(--ink);
+}
+
+/* "more" chevron at the foot of the first screen (desktop only: phones have no room) */
+.w-more {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: var(--s-6);
+  width: var(--tap);
+  height: var(--tap);
+  margin-left: calc(var(--tap) / -2);
+  border-radius: 50%;
+  place-items: center;
+  background: var(--fill);
+  color: var(--ink);
+  animation: w-fade var(--dur-3) var(--ease) 600ms both;
+}
+.w-more svg {
+  width: var(--icon);
+  height: var(--icon);
+}
+
+/* ---------- sections ---------- */
+.w-sec {
+  max-width: var(--col);
+  margin: 0 auto;
+  padding: var(--s-12) var(--gutter) 0;
+}
+.w-head {
+  margin-bottom: var(--s-5);
+}
+.w-head h2,
+.w-cta h2 {
+  font-size: var(--w-h2);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.w-head p {
+  margin-top: var(--s-2);
+  max-width: 40ch;
+  color: var(--muted);
+  font-size: var(--t-body);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.w-sec h3 {
+  font-size: var(--t-h3);
+  font-weight: 750;
+  letter-spacing: var(--track-snug);
+  line-height: 1.3;
+}
+/* one flat card surface for every block */
+.w-step,
+.w-tile,
+.w-medals,
+.w-stat,
+.w-bandcard {
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--e-1);
+}
+[data-tone='jump'] {
+  --tone: var(--c-jump);
+}
+[data-tone='move'] {
+  --tone: var(--c-move);
+}
+[data-tone='rest'] {
+  --tone: var(--c-rest);
+}
+[data-tone='progress'] {
+  --tone: var(--c-progress);
+}
+[data-tone='none'] {
+  --tone: var(--fill);
+}
+
+/* how it works */
+.w-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+.w-step {
+  display: grid;
+  grid-template-columns: var(--ctl) minmax(0, 1fr);
+  column-gap: var(--s-4);
+  align-items: center;
+  padding: var(--s-4) var(--s-5) var(--s-4) var(--s-4);
+}
+.w-num {
+  width: var(--ctl);
+  height: var(--ctl);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--tone);
+  color: var(--on-c);
+  font-size: var(--t-h2);
+  font-weight: 800;
+}
+.w-step p {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+/* what it tracks */
+.w-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+.w-tile {
+  padding: var(--s-2) var(--s-2) var(--s-4);
+}
+.w-tile h3,
+.w-tile p {
+  padding: 0 var(--s-2);
+}
+.w-tile h3 {
+  margin-top: var(--s-3);
+  font-size: var(--t-body);
+}
+.w-tile p {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--t-caption);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.w-panel {
+  position: relative;
+  height: 148px;
+  overflow: hidden;
+  border-radius: var(--r-tile);
+  display: grid;
+  place-items: center;
+  background: var(--tone);
+  color: var(--on-c);
+}
+.w-sprite {
+  position: absolute;
+  left: 0;
+  top: var(--s-2);
+  width: 100%;
+  height: calc(100% - var(--s-2));
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+.w-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+.w-val b {
+  font-size: var(--t-hero-sm);
+  font-weight: 650;
+  letter-spacing: var(--track-tight);
+  line-height: 1;
+}
+.w-val small {
+  font-size: var(--t-label);
+  font-weight: 700;
+}
+.w-bars {
+  width: 74%;
+  height: auto;
+}
+
+/* badges and sharing */
+.w-badges {
+  display: grid;
+  gap: var(--s-8);
+}
+.w-medals {
+  list-style: none;
+  margin: 0;
+  padding: var(--s-5) var(--s-2);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s-2);
+  text-align: center;
+}
+.w-medals li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.w-medals img {
+  width: 84px;
+  height: 84px;
+  margin-bottom: var(--s-2);
+}
+.w-medals b {
+  font-size: var(--t-label);
+  font-weight: 750;
+}
+.w-medals span {
+  max-width: 14ch;
+  color: var(--muted);
+  font-size: var(--t-caption);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.w-share {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-5);
+}
+.w-share img {
+  display: block;
+  width: min(74%, 300px);
+  height: auto;
+  border-radius: 20px;
+  border: 6px solid var(--surface);
+  box-shadow: var(--e-2);
+  rotate: -3deg;
+}
+.w-share figcaption {
+  font-size: var(--t-body);
+  font-weight: 750;
+}
+
+/* honest numbers */
+.w-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+.w-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-5) var(--s-4);
+}
+.w-stat b {
+  font-size: var(--t-hero-sm);
+  font-weight: 650;
+  letter-spacing: var(--track-tight);
+  line-height: 1;
+  white-space: nowrap;
+}
+.w-stat small {
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: var(--t-h2);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.w-stat span {
+  color: var(--muted);
+  font-size: var(--t-caption);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.w-found {
+  margin-top: var(--s-4);
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: var(--s-2);
+  height: var(--chip);
+  padding: 0 var(--s-3) 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--fill);
+  color: var(--ink-2);
+  font-size: var(--t-caption);
+  font-weight: 700;
+}
+.w-found::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-rest);
+}
+
+/* the band */
+.w-bandcard {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  column-gap: var(--s-5);
+  align-items: center;
+  padding: var(--s-5);
+}
+.w-ankle {
+  position: relative;
+  width: 108px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--c-move);
+}
+/* zoom into the band on the ankle of the hero art */
+.w-ankle img {
+  position: absolute;
+  left: -62.8%;
+  top: -374.8%;
+  width: 300%;
+  max-width: none;
+  height: auto;
+}
+.w-specs {
+  margin: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.w-specs dt {
+  color: var(--muted);
+  font-size: var(--t-caption);
+  font-weight: 650;
+}
+.w-specs dd {
+  margin: 0;
+  font-size: var(--t-label);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.w-build {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-top: var(--s-5);
+  text-decoration: none;
+}
+.w-bandcard .w-build svg {
+  width: 16px;
+  height: 16px;
+  margin: 0 calc(var(--s-1) * -1) 0 0;
+}
+
+/* last call to action: the coach card's accent fill, character peeking in */
+.w-final {
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--s-8));
+}
+.w-cta {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 240px;
+  padding: var(--s-6) var(--s-5);
+  border-radius: var(--r-card);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.w-cta h2 {
+  max-width: 7em;
+}
+.w-cta-actions {
+  margin-top: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+}
+.w-cta .w-connect,
+.w-cta .w-install {
+  width: auto;
+}
+.w-cta .pill.dark {
+  background: var(--accent-ink);
+  color: var(--accent);
+}
+.w-cta .pill.soft {
+  background: color-mix(in srgb, var(--accent-ink) 10%, var(--accent));
+  color: var(--accent-ink);
+}
+.w-cta .w-note {
+  max-width: 15rem;
+  background: color-mix(in srgb, var(--accent-ink) 8%, var(--accent));
+  color: var(--accent-ink);
+}
+.w-cta .w-ios {
+  color: var(--accent-ink);
+}
+.w-cta-note {
+  margin-top: var(--s-4);
+  max-width: 13rem;
+  font-size: var(--t-caption);
+  font-weight: 650;
+  line-height: 1.4;
+}
+.w-cta-art {
+  position: absolute;
+  z-index: -1;
+  right: -28px;
+  bottom: -36px;
+  width: 188px;
+  height: 188px;
+  pointer-events: none;
+}
+.w-cta-art::before {
+  content: '';
+  position: absolute;
+  right: -20px;
+  bottom: -40px;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: var(--accent-deep);
+  opacity: 0.6;
+}
+.w-cta-art img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+.w-footer {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  padding-top: var(--s-8);
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 650;
+}
+.w-footer span:first-child {
+  color: var(--ink);
+  font-weight: 800;
+}
+.w-footer a {
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+/* sections ease in as they scroll into view (where the browser can do it without script) */
+@supports (animation-timeline: view()) {
+  .w-reveal {
+    animation: w-up linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 40%;
+  }
+}
+
+/* ---------- entrance (staggered) and exit ---------- */
+.w-art,
+.w-title,
+.w-line,
+.w-chips,
+.w-actions {
+  animation: w-up var(--dur-3) var(--ease) both;
+}
+.w-art {
+  animation-name: w-fade;
+}
+.w-title {
+  animation-delay: 120ms;
+}
+.w-line {
+  animation-delay: 180ms;
+}
+.w-chips {
+  animation-delay: 240ms;
+}
+.w-actions {
+  animation-delay: 300ms;
+}
+.welcome.is-leaving {
+  pointer-events: none;
+  animation: w-leave 250ms var(--ease) both;
+}
+
+@keyframes w-up {
+  from {
+    opacity: 0;
+    translate: 0 var(--s-3);
+  }
+}
+@keyframes w-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes w-rise {
+  from {
+    opacity: 0;
+    translate: 0 4%;
+    scale: 0.94;
+  }
+}
+@keyframes w-pop {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+@keyframes w-arc {
+  from {
+    stroke-dasharray: 0 1;
+  }
+  to {
+    stroke-dasharray: 1 0;
+  }
+}
+/* a skip: lift off, hang, land */
+@keyframes w-hop {
+  0%,
+  100% {
+    translate: 0 0;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  45% {
+    translate: 0 -3.5%;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 1);
+  }
+}
+@keyframes w-float {
+  50% {
+    translate: 0 -5%;
+  }
+}
+@keyframes w-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes w-leave {
+  to {
+    opacity: 0;
+    scale: 1.06;
+  }
+}
+@keyframes w-nav-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, var(--s-6));
+  }
+}
+
+/* ---------- short phones: tighter, chips go ---------- */
+@media (max-height: 700px) {
+  .welcome {
+    --w-title: 40px;
+    --w-cta: 52px;
+  }
+  .w-art {
+    min-height: 240px;
+  }
+  .w-chips {
+    display: none;
+  }
+  .w-actions {
+    margin-top: var(--s-5);
+  }
+}
+
+/* ---------- desktop: art left, words right ---------- */
+@media (min-width: 900px) {
+  .welcome {
+    --w-art: min(40vw, 460px, 66dvh);
+    --w-title: 64px;
+    --w-h2: 44px;
+  }
+  .w-top {
+    max-width: 1080px;
+    padding: var(--s-10) var(--s-10);
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--s-12);
+    text-align: left;
+  }
+  .w-more {
+    display: grid;
+  }
+  .w-art::before,
+  .w-art::after {
+    display: none;
+  }
+  .w-art {
+    flex: 0 1 auto;
+    align-self: center;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    container-type: normal;
+  }
+  .w-body {
+    flex: 0 1 400px;
+    align-items: flex-start;
+  }
+  .w-title {
+    margin-left: calc(var(--s-1) * -1);
+  }
+  .w-line {
+    margin-top: var(--s-4);
+    font-size: var(--t-h2);
+    text-wrap: pretty;
+  }
+  .w-chips {
+    justify-content: flex-start;
+    margin-top: var(--s-5);
+  }
+  .w-top .w-actions {
+    width: auto;
+    margin-top: var(--s-8);
+    grid-template-columns: repeat(2, auto);
+    justify-content: start;
+  }
+  .w-connect,
+  .w-install {
+    width: auto;
+    padding: 0 var(--s-6);
+  }
+  .w-install {
+    height: var(--w-cta);
+  }
+  .w-note,
+  .w-ios,
+  .w-skip {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .w-note {
+    justify-content: flex-start;
+  }
+  .w-skip {
+    padding: 0;
+  }
+}
+
+/* ---------- desktop: sections in a wide centred column ---------- */
+@media (min-width: 900px) {
+  .w-sec {
+    max-width: 1000px;
+    padding: 96px var(--s-10) 0;
+  }
+  .w-head {
+    margin-bottom: var(--s-8);
+    text-align: center;
+  }
+  .w-head p {
+    margin: var(--s-3) auto 0;
+    font-size: var(--t-h3);
+  }
+  .w-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-4);
+  }
+  .w-step {
+    grid-template-columns: 1fr;
+    align-items: start;
+    row-gap: var(--s-4);
+    padding: var(--s-6);
+  }
+  .w-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s-4);
+  }
+  .w-panel {
+    height: 176px;
+  }
+  .w-tile {
+    padding: var(--s-3) var(--s-3) var(--s-5);
+  }
+  .w-tile h3 {
+    font-size: var(--t-h3);
+  }
+  .w-tile p {
+    font-size: var(--t-label);
+  }
+  .w-badges {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s-10);
+  }
+  .w-medals {
+    padding: var(--s-8) var(--s-4);
+  }
+  .w-medals img {
+    width: 120px;
+    height: 120px;
+  }
+  .w-medals b {
+    font-size: var(--t-body);
+  }
+  .w-medals span {
+    font-size: var(--t-label);
+  }
+  .w-share img {
+    width: min(100%, 300px);
+  }
+  .w-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s-4);
+  }
+  .w-stat {
+    padding: var(--s-6) var(--s-5);
+  }
+  .w-stat b {
+    font-size: var(--t-hero-md);
+  }
+  .w-stat span {
+    font-size: var(--t-label);
+  }
+  .w-found {
+    margin: var(--s-5) auto 0;
+  }
+  .w-bandcard {
+    grid-template-columns: 200px minmax(0, 1fr);
+    column-gap: var(--s-10);
+    padding: var(--s-8) var(--s-10);
+  }
+  .w-ankle {
+    width: 200px;
+  }
+  .w-bandbody {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .w-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-4) var(--s-8);
+  }
+  .w-specs dt {
+    font-size: var(--t-label);
+  }
+  .w-specs dd {
+    font-size: var(--t-body);
+  }
+  .w-cta {
+    min-height: 320px;
+    padding: var(--s-12) var(--s-12);
+  }
+  .w-cta h2 {
+    max-width: none;
+  }
+  .w-cta-actions {
+    flex-direction: row;
+    margin-top: var(--s-6);
+  }
+  .w-cta .w-connect,
+  .w-cta .w-install {
+    height: var(--w-cta);
+    padding: 0 var(--s-6);
+  }
+  .w-cta-note {
+    max-width: none;
+  }
+  .w-cta-art {
+    right: 40px;
+    bottom: -48px;
+    width: 300px;
+    height: 300px;
+  }
+  .w-cta-art::before {
+    right: -30px;
+    bottom: -60px;
+    width: 300px;
+    height: 300px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome,
+  .welcome *,
+  body.welcome-arrive .top,
+  body.welcome-arrive .nav {
+    animation: none !important;
+    transition: none !important;
+  }
+}

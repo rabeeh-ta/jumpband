@@ -5,6 +5,7 @@ import * as store from './store.js';
 import { ringSVG, speedSVG, rhythmSVG, perMinuteSVG, sparkSVG, miniRingSVG, COLORS } from './charts.js';
 import { ICON, skillArt } from './icons.js';
 import { renderShareCard } from './sharecard.js';
+import { welcomeView, initInstall, canInstall, isInstalled, isIOS, promptInstall, shouldShowWelcome, skipWelcome, leaveWelcome } from './welcome.js';
 
 const $ = (s) => document.querySelector(s);
 const GOAL_S = 30 * 60;
@@ -73,6 +74,11 @@ function attachBand(band) {
   band.addEventListener('status', async (e) => {
     state.bandState = e.detail.state;
     state.bandDetail = e.detail.detail;
+    if (e.detail.state === 'connected' && document.body.classList.contains('is-welcome')) {
+      await leaveWelcome($('#view'));
+      state.tab = 'today';
+      window.scrollTo(0, 0);
+    }
     if (e.detail.state === 'connected') {
       try {
         await onBandConnected();
@@ -81,7 +87,7 @@ function attachBand(band) {
       }
     }
     renderChrome();
-    if (state.tab !== 'band') render();
+    if (state.tab !== 'band' || document.body.classList.contains('is-welcome')) render();
   });
   band.addEventListener('info', (e) => {
     const seq = e.detail.info.seq;
@@ -442,7 +448,7 @@ function badgesCard() {
     const foot = at
       ? `<small class="when">${new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</small>`
       : `<div class="bar"><span style="width:${Math.max(4, (v / x.goal) * 100)}%;background:${x.color}"></span></div><small class="when">${x.goal > 1 ? `${num(v)} / ${num(x.goal)}` : 'not yet'}</small>`;
-    return `<div class="badge${at ? '' : ' locked'}" style="--c:${x.color}">${medalHTML(x)}<b>${x.name}</b><small>${x.desc}</small>${foot}</div>`;
+    return `<div class="badge${at ? '' : ' locked'}" style="--c:${x.color}">${medalHTML(x)}<b>${x.name}</b><small class="desc">${x.desc}</small>${foot}</div>`;
   }).join('')}</div></div>`;
 }
 
@@ -635,15 +641,7 @@ function skillsView() {
     const st = a?.skills[c.key];
     const badge = { tracked: ['tracked', COLORS.progress], beta: ['beta', COLORS.move], learning: ['learning', ''], hard: ['needs arm sensor', ''] }[c.status];
     return `<div class="skill-card" data-status="${c.status}">${skillArt(c.key, 'skill-art')}<div class="skill-body"><div class="skill-top"><div class="skill-name">${c.name}</div><span class="tag${badge[1] ? '' : ' soft'}"${badge[1] ? ` style="background:${badge[1]}"` : ''}>${badge[0]}</span></div>${st ? `<div class="skill-count"><b>${st.jumps}</b> jumps · ${st.sets} sets</div>` : ''}<p>${c.how}</p></div></div>`;
-  }).join('')}</div>
-  <div class="card guide"><h3>Recording for training</h3><ol>
-    <li>Wear the band on the same ankle, in the same spot and the same way round every time.</li>
-    <li>Phone camera from the side, whole body in frame, 60 fps if you can.</li>
-    <li>Start recording video, then <b>stomp 3 times with the band foot, 2 seconds apart</b>. The stomps line the video up with the data; the 2 s gaps stop them from counting as jumps. Repeat at the end.</li>
-    <li>Do each skill in 30–60 s blocks, 2–3 times, at an easy and a fast pace. <b>Say the skill name out loud</b> before each block.</li>
-    <li>Add a block of walking, standing still, and fiddling with the rope.</li>
-    <li>Afterwards, send the CSV + JSON with the video: the download button, or Share → “Send the raw data instead”.</li>
-  </ol></div>`;
+  }).join('')}</div>`;
 }
 
 async function historyView() {
@@ -772,6 +770,18 @@ let ringRunsShown = 0; // arcs already on screen, so only new ones ease in
 async function render(force = false) {
   renderChrome();
   const v = $('#view');
+  const welcome = !onStyleGuide() && shouldShowWelcome({ bandState: state.bandState });
+  document.body.classList.toggle('is-welcome', welcome);
+  if (welcome) {
+    const html = welcomeView({ bluetooth: bluetoothSupported(), connecting: state.bandState === 'connecting', installable: canInstall(), installed: isInstalled(), ios: isIOS() });
+    if (shownTab !== 'welcome' || v.dataset.welcome !== html) { // same page: leave it (and its animations) alone
+      v.innerHTML = html;
+      v.dataset.welcome = html;
+    }
+    shownTab = 'welcome';
+    return;
+  }
+  delete v.dataset.welcome;
   const key = onStyleGuide() ? 'components' : state.tab;
   entering = shownTab !== key;
   if (key === 'components') {
@@ -851,6 +861,8 @@ window.addEventListener('hashchange', () => {
 // ---------- actions ----------
 const actions = {
   connect: () => connectBand(),
+  install: async () => { if ((await promptInstall()) === 'accepted') toast('Jump is on your home screen'); },
+  'welcome-skip': async () => { skipWelcome(); await leaveWelcome($('#view')); state.tab = 'today'; window.scrollTo(0, 0); render(); },
   disconnect: () => { localStorage.removeItem('bandAuto'); state.band?.disconnect(); state.band = null; state.bandState = 'idle'; render(); },
   mark: () => markSync(),
   export: () => state.session ? exportSession(state.session, false) : toast('No session to export yet'),
@@ -964,6 +976,7 @@ setInterval(() => {
 }, 5000);
 
 // ---------- boot ----------
+initInstall(() => render());
 (async function boot() {
   render();
   try {

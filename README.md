@@ -16,8 +16,6 @@ app/                   phone web app (no build step): open index.html from a ser
   js/sharecard.js      session share image (1080×1350 PNG, current palette + theme)
   js/app.js, charts.js, icons.js   UI
 docs/jump-rope-skills.md   skills research: definitions, numbers, what one ankle can and cannot see
-backup/                originals kept before edits (sprites before white-background cleanup, removed demo sim.js)
-previews/              sample share cards and icon comparisons
 ```
 
 ## Hardware
@@ -86,7 +84,7 @@ On an Android phone over USB or wireless debugging: `adb reverse tcp:5174 tcp:51
 - Walking never makes a set: the band foot lands only every 1.0–1.4 s and is up for a short time. A set
   needs 3 landings with real beats, or 4 alternate steps.
 - Height = g·t²/8 from airtime, from bounces and double unders only.
-- Checked against video and soundtrack (recordings/session3–6): a basic bounce 22 of 22; bounce,
+- Checked against video and soundtrack (filmed test sessions; the raw recordings aren't in the repo): a basic bounce 22 of 22; bounce,
   one-two steps and double unders mixed 86 of 87 and 106 of 107, with every double under found; walking
   0. Known misses: a hard final landing can read as a double under, and quick stomps (under 1 s apart)
   count as jumps.
