@@ -14,6 +14,7 @@ export const ICON = {
   send: svg('<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  play: svg('<path d="M8.5 6.6v10.8a1 1 0 0 0 1.52.85l8.8-5.4a1 1 0 0 0 0-1.7l-8.8-5.4A1 1 0 0 0 8.5 6.6z" fill="currentColor" stroke="none"/>'),
   stop: svg('<rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor" stroke="none"/>'),
   home: svg('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
   calendar: svg('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>'),

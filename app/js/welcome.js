@@ -95,7 +95,7 @@ function howHTML() {
   const steps = [
     ['Strap it on', 'Outside of the ankle, snug.', 'jump'],
     ['Switch on and skip', 'The band records about 55 minutes by itself. No phone needed.', 'rest'],
-    ['Connect any time', 'The app catches up on everything since power-on.', 'move'],
+    ['Connect and press play', 'Skipped before connecting? The app can add that too.', 'move'],
   ];
   return sec('w-how', 'How it works', '', `<ol class="w-steps">${steps
     .map(([t, d, c], i) => `<li class="w-step w-reveal"><span class="w-num" style="--tone:var(--c-${c})">${i + 1}</span><div><h3>${t}</h3><p>${d}</p></div></li>`)
@@ -277,12 +277,11 @@ export function shouldShowWelcome({ bandState = 'idle' } = {}) {
 
 /**
  * Plays the exit (~250 ms fade and zoom toward the art) on the welcome root, or on the .welcome
- * inside `el`, then resolves. Resolves at once under prefers-reduced-motion. Also marks the
- * welcome as done for this tab, and briefly sets body.welcome-arrive so the header and nav
+ * inside `el`, then resolves. Resolves at once under prefers-reduced-motion. (It does not mark the
+ * welcome as skipped: it comes back whenever the band is no longer connected.) Briefly sets body.welcome-arrive so the header and nav
  * ease in once body.is-welcome is removed.
  */
 export function leaveWelcome(el) {
-  skipWelcome();
   const root = el?.classList?.contains('welcome') ? el : el?.querySelector?.('.welcome');
   const arrive = () => {
     document.body.classList.add('welcome-arrive');

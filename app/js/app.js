@@ -33,6 +33,8 @@ const recording = () => state.session?.meta.status === 'active';
 // Today shows only the session of the band that is connected now (or briefly out of reach): with no band
 // connected it shows zeros. The session itself stays saved (History lists it) and comes back on reconnect.
 const bandLinked = () => state.bandState === 'connected' || state.bandState === 'reconnecting';
+// The middle button: Stop while a session records, Play when the band is connected, otherwise Connect.
+const fabMode = () => (recording() && bandLinked() ? 'stop' : state.bandState === 'connected' ? 'play' : 'connect');
 
 // Detection thresholds are not set by hand: they live in analysis.js (DEFAULTS) and are tuned there
 // against filmed sessions. Drop any values left over from the old Settings sliders.
@@ -116,38 +118,47 @@ async function connectBand() {
   }
 }
 
-// A session is one power-on of the band: connecting starts it (or picks it up again) with everything the
-// band recorded since it was switched on. Switching the band off and on starts the next one.
+// Sessions: Play starts one, Stop saves it. A dropped link or an app reload picks the open session up again
+// and catches up; switching the band off and on ends it. What the band recorded before the first Play of a
+// power-on can be added with the coach's "Add it".
 async function onBandConnected() {
   const band = state.band;
   const info = band.info;
-  if (recording() && state.session.meta.boot !== info.boot) await finishSession('Last session saved. New session started.');
-  if (!recording()) await openSessionFor(info);
-  const s = state.session;
-  await band.streamFrom(s.resumeSeq(), state.sendAll);
-  if (info.seq - s.resumeSeq() > 400) toast('Catching up on what the band recorded');
+  if (recording() && state.session.meta.boot !== info.boot) await finishSession('Your last session was saved to History.');
+  if (recording()) {
+    // the link dropped mid-session (or the app reloaded): carry on and catch up
+    const s = state.session;
+    await band.streamFrom(s.resumeSeq(), state.sendAll);
+    if (info.seq - s.resumeSeq() > 400) toast('Catching up on what the band recorded');
+    return;
+  }
+  state.session = null;
+  state.analysis = null;
+  state.analyzedVersion = -1;
+  // Skipped before connecting? Offer what the band recorded since power-on, if no session used it yet.
+  const used = (await store.listSessions()).some((m) => m.boot === info.boot);
+  state.catchupS = used ? 0 : Math.min(info.seq, info.cap || info.seq) / info.hz;
+  await band.streamFrom(LIVE, state.sendAll);
 }
 
-async function openSessionFor(info) {
-  // Same power-on as a saved session (closed for being idle): reopen it instead of starting over.
-  const prev = (await store.listSessions()).find((m) => m.boot === info.boot);
-  if (prev) {
-    const s = await store.loadSession(prev.id);
-    s.meta.status = 'active';
-    s.meta.endedAt = null;
-    state.session = s;
-  } else {
-    const startSeq = Math.max(0, info.seq - (info.cap || 0) + 1000); // the oldest data the band still holds
-    state.session = new Session({
-      deviceName: state.band.name,
-      boot: info.boot,
-      startSeq,
-      startedAt: Date.now() - ((info.seq - startSeq) * 1000) / info.hz,
-      hz: info.hz,
-      accRange: info.acc,
-      gyrRange: info.gyr,
-    });
-  }
+// Play: a session from now on. fromPowerOn: from the oldest data the band still holds (the "Add it" offer).
+async function startSession(fromPowerOn = false) {
+  const band = state.band;
+  const info = band?.info;
+  if (!band || state.bandState !== 'connected' || !info) return connectBand();
+  if (recording()) return;
+  const now = Math.max(state.latestSeq ?? 0, info.seq);
+  const startSeq = fromPowerOn ? Math.max(0, now - (info.cap || 0) + 1000) : now;
+  state.session = new Session({
+    deviceName: band.name,
+    boot: info.boot,
+    startSeq,
+    startedAt: Date.now() - ((now - startSeq) * 1000) / info.hz,
+    hz: info.hz,
+    accRange: info.acc,
+    gyrRange: info.gyr,
+  });
+  state.catchupS = 0;
   state.analysis = null;
   state.analyzedVersion = -1;
   state.view = null;
@@ -155,7 +166,16 @@ async function openSessionFor(info) {
   store.requestPersistence();
   acquireWakeLock();
   buzz(30);
+  await band.streamFrom(startSeq, state.sendAll);
+  if (fromPowerOn && now - startSeq > 400) toast('Adding what the band recorded');
   render();
+}
+
+// Stop: save it to History; Today keeps showing it (with Share) until the next Play.
+async function stopSession() {
+  if (!recording()) return;
+  await finishSession();
+  if (state.band && state.bandState === 'connected') await state.band.streamFrom(LIVE, state.sendAll);
 }
 
 function pushLive(v) {
@@ -332,7 +352,10 @@ function coach(a, s) {
     return { text: 'Strap the band on the outside of your ankle, snug, and switch it on. Connect whenever you like: every jump since it was switched on counts.', cta: 'Connect band', act: 'connect' };
   if (band === 'reconnecting')
     return { text: 'Band out of reach — it keeps recording on its own. I’ll catch up when it’s back.', cta: 'Band details', act: 'tab:band' };
-  if (!s || !a) return { text: 'Connected and recording. Start jumping!' };
+  if (!s && state.catchupS > 60)
+    return { text: `The band recorded <b>${mmss(state.catchupS)}</b> before you connected. Add it as a session, or press play to start fresh.`, cta: 'Add it', act: 'catchup' };
+  if (!s) return { text: 'Connected. Press <b>play</b> when you’re ready to skip.' };
+  if (!a) return { text: 'Recording. Start jumping!' };
   const t = a.totals, cur = a.current;
   const lastBout = a.bouts[a.bouts.length - 1];
   if (recording() && cur.state === ACT.JUMP && cur.jpm)
@@ -342,7 +365,7 @@ function coach(a, s) {
   const trend = pct ? ` That set was <span class="${pct < 0 ? 'neg' : 'pos'}">${pct > 0 ? '+' : ''}${pct}%</span> vs your average speed.` : '';
   if (recording())
     return { text: `Resting. Last set: <b>${lastBout.jumps}</b> jumps in ${mmss(lastBout.durationS)}.${trend}` };
-  return { text: `Session done: <b>${num(t.jumps)}</b> jumps, ${t.sets} sets, best <b>${Math.round(t.bestJpm10s)}</b>/min${t.doubleUnders ? `, ${t.doubleUnders} double unders` : ''}.`, cta: 'Export data', act: 'share' };
+  return { text: `Saved: <b>${num(t.jumps)}</b> jumps, ${t.sets} set${t.sets === 1 ? '' : 's'}, best <b>${Math.round(t.bestJpm10s)}</b>/min${t.doubleUnders ? `, ${t.doubleUnders} double unders` : ''}. Press play for another.`, cta: 'Share', act: 'share' };
 }
 
 // ---------- theme ----------
@@ -391,7 +414,7 @@ const phase = () => `style="--phase:-${Date.now() % 1600}ms"`;
 
 function liveChip(a) {
   if (!state.session || !bandLinked()) return state.bandState === 'connected' ? '<span class="chip ready">ready</span>' : '';
-  if (!recording()) return '<span class="chip">finished</span>';
+  if (!recording()) return '<span class="chip">saved</span>';
   if (state.bandState === 'reconnecting') return `<span class="chip warn" ${phase()}>catching up later</span>`;
   const st = a?.current.state;
   if (st === ACT.JUMP && a.current.jpm) return `<span class="chip jump" ${phase()}>${Math.round(a.current.jpm)}/min</span>`;
@@ -569,7 +592,7 @@ function dashboard(s, a, readOnly) {
     ? `<span class="chip">${when(s.meta.startedAt)}</span>`
     : s && recording() && bandLinked()
       ? `<span class="chip live" ${phase()}>Live · ${mmss(dur)}</span>`
-      : `<span class="chip">${bandLinked() ? 'Starting…' : 'Not connected'}</span>`;
+      : `<span class="chip">${!bandLinked() ? 'Not connected' : s ? 'Saved' : 'Ready'}</span>`;
   return `
   <section class="hero">
     <div class="ring-wrap">${ring}
@@ -760,8 +783,13 @@ function renderChrome() {
   const navTab = state.tab === 'session' ? 'history' : state.tab;
   document.querySelectorAll('.nav [data-tab], .top .icon-btn[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === navTab));
   const fab = $('#fab');
-  fab.innerHTML = state.bandState === 'connected' ? ICON.share : ICON.bluetooth;
-  fab.classList.toggle('rec', recording() && state.bandState === 'connected');
+  const mode = fabMode();
+  if (fab.dataset.mode !== mode) {
+    fab.dataset.mode = mode;
+    fab.innerHTML = { stop: ICON.stop, play: ICON.play, connect: ICON.bluetooth }[mode];
+    fab.setAttribute('aria-label', { stop: 'End session', play: 'Start session', connect: 'Connect the band' }[mode]);
+  }
+  fab.classList.toggle('rec', mode === 'stop');
 }
 
 let shownTab = null;
@@ -877,7 +905,8 @@ const actions = {
     state.tab = 'history';
     render();
   },
-  fab: () => (state.bandState === 'connected' ? openShare(state.session, state.analysis) : connectBand()),
+  fab: () => ({ stop: stopSession, play: () => startSession(), connect: connectBand })[fabMode()](),
+  catchup: () => startSession(true),
   'cycle-theme': () => cycleTheme(),
   'palette-sakura': () => setPalette('sakura'),
   'palette-twilight': () => setPalette('twilight'),
