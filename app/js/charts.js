@@ -141,15 +141,18 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart
 // Speed (jumps/min) over session time, with an activity strip below.
 export function speedSVG(series, bins, binS, durationS) {
   const W = 340, H = 150, padL = 30, padB = 22, padT = 10;
-  const pts = series.filter((p) => p.jpm !== null);
+  const ok = (p) => Number.isFinite(p.jpm);
+  const pts = series.filter(ok);
   const total = Math.max(durationS, 60);
+  // The scale always holds every point: it stretches below 60 and above 160 when the session does.
   const ymax = Math.max(160, ...pts.map((p) => p.jpm)) * 1.08;
   const ymin = Math.min(60, ...pts.map((p) => p.jpm));
-  const X = (t) => padL + (t / total) * (W - padL - 6);
+  const X = (t) => padL + (Math.min(Math.max(t, 0), total) / total) * (W - padL - 6);
   const Y = (v) => padT + (1 - (v - ymin) / (ymax - ymin)) * (H - padT - padB);
   let out = `<svg viewBox="0 0 ${W} ${H}" class="chart">`;
-  for (const v of [80, 120, 160, 200]) {
-    if (v < ymin || v > ymax) continue;
+  // A dashed line every 40 /min inside the scale (80, 120, 160 for most sessions), every 80 on a tall one.
+  const gs = ymax - ymin > 200 ? 80 : 40;
+  for (let v = Math.floor(ymin / gs) * gs + gs; v <= ymax; v += gs) {
     out += `<line x1="${padL}" x2="${W - 6}" y1="${f(Y(v))}" y2="${f(Y(v))}" style="stroke:${COLORS.track}" stroke-dasharray="3 5"/>`;
     out += `<text x="${padL - 6}" y="${f(Y(v) + 4)}" text-anchor="end" class="axis">${v}</text>`;
   }
@@ -157,7 +160,7 @@ export function speedSVG(series, bins, binS, durationS) {
   let seg = [];
   const segs = [];
   for (const p of series) {
-    if (p.jpm === null) { if (seg.length) segs.push(seg); seg = []; } else seg.push(p);
+    if (!ok(p)) { if (seg.length) segs.push(seg); seg = []; } else seg.push(p);
   }
   if (seg.length) segs.push(seg);
   for (const s of segs) {

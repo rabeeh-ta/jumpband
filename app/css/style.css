@@ -1586,6 +1586,7 @@ button:disabled,
 .palettes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr; /* every card as tall as the tallest, when a name wraps */
   gap: var(--s-2);
 }
 .pal {
@@ -1618,10 +1619,8 @@ button:disabled,
   align-self: start;
   font-size: var(--t-micro);
   font-weight: 600;
+  line-height: 1.3;
   color: var(--ink-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .pal.on .pal-name::after {
   content: '';
@@ -2049,6 +2048,8 @@ input[type='range']::-moz-range-thumb {
   overflow-wrap: anywhere;
 }
 .avatar {
+  position: relative;
+  overflow: hidden;
   flex: 0 0 auto;
   width: 72px;
   height: 72px;
@@ -2065,6 +2066,14 @@ input[type='range']::-moz-range-thumb {
 .avatar svg {
   width: 32px;
   height: 32px;
+}
+/* account photo over the initial (the initial shows while it loads, and stays if it fails) */
+.avatar-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 /* three lifetime numbers in one row */
 .lifetime {
@@ -2201,6 +2210,46 @@ input[type='range']::-moz-range-thumb {
 }
 .acct-actions a.pill {
   text-decoration: none;
+}
+/* Profile, signed in: one line that leads to the full card in Settings */
+.acct-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+}
+.acct-row .g-logo {
+  flex: 0 0 auto;
+  width: var(--s-10);
+  height: var(--s-10);
+  margin: 0;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.acct-row .g-logo svg {
+  width: 20px;
+  height: 20px;
+}
+.acct-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.acct-row-main b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-label);
+  font-weight: 700;
+}
+.acct-row-main small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--t-caption);
+  font-weight: 600;
+}
+.acct-row .pill {
+  flex: 0 0 auto;
 }
 .acct-delete {
   display: block;

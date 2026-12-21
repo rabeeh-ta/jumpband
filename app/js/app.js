@@ -515,6 +515,24 @@ function kcalFor(t) {
   return (met * profile.weightKg * t.jumpTimeS) / 3600;
 }
 
+// Signed in with no name of their own: the account's name and photo stand in. Only shown, never written
+// into the profile, so profile sync is unchanged.
+const accountName = () => (cloud.acct.me?.name || '').trim().replace(/\s+/g, ' ');
+// A photo that failed once (offline, or Google refusing it) shows the initial straight away on later renders.
+const photoMissing = new Set();
+window.__photoMiss = (img) => {
+  photoMissing.add(img.getAttribute('src'));
+  img.remove();
+};
+function accountPhoto() {
+  let u = cloud.acct.me?.avatar || '';
+  if (!/^https:\/\//i.test(u)) return '';
+  // Google photo URLs end in a size (=s96-c): ask for one sharp at 72 px on a 3× screen.
+  if (/^https:\/\/[^/]*googleusercontent\.com\//i.test(u)) u = u.replace(/=s\d+(-c)?$/, '=s256-c');
+  return photoMissing.has(u) ? '' : u;
+}
+const profNote = () => `Weight is used to estimate calories burned. ${cloud.acct.me ? 'Saved to your account too.' : 'Everything stays on this phone.'}`;
+
 // Header, then lifetime numbers and badges: everything on the profile that is not the form or the account.
 async function profileLiveHTML() {
   const list = (await store.listSessions()).filter((m) => !m.demo);
@@ -523,8 +541,11 @@ async function profileLiveHTML() {
   for (const m of list) if (m.id !== liveId && m.status !== 'active') jumps += m.summary?.jumps || 0;
   if (liveId) jumps += state.analysis?.totals.jumps || 0;
   const n = list.length;
-  const name = profile.name;
-  const avatar = name ? esc([...name][0].toLocaleUpperCase()) : ICON.person;
+  const name = profile.name || accountName();
+  const photo = profile.name ? '' : accountPhoto();
+  const initial = name ? esc([...name][0].toLocaleUpperCase()) : ICON.person;
+  // The photo sits over the initial, so a slow photo shows the initial first and a failed one leaves it.
+  const avatar = photo ? `${initial}<img class="avatar-img" src="${esc(photo)}" alt="" referrerpolicy="no-referrer" onerror="window.__photoMiss(this)">` : initial;
   const stat = (v, label) => `<div><b>${num(v)}</b><small>${label}</small></div>`;
   return {
     head: `<div class="page-head prof-head"><span class="avatar" aria-hidden="true">${avatar}</span>
@@ -540,9 +561,16 @@ function aboutCardHTML() {
     return `<label><span class="field-label">${f.label}</span><span class="unit-in"><input class="input" type="number" inputmode="${f.dec ? 'decimal' : 'numeric'}" min="${f.min}" max="${f.max}" step="${f.dec ? '0.1' : '1'}" enterkeyhint="done" data-prof="${k}" value="${profile[k] ?? ''}" aria-label="${f.label} in ${f.long}"><i aria-hidden="true">${f.unit}</i></span></label>`;
   };
   return `<div class="card about"><div class="card-head"><h3>About you</h3><span>All optional</span></div>
-    <label class="field"><span class="field-label">Name</span><input class="input" type="text" maxlength="30" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" placeholder="Your name" data-prof="name" value="${esc(profile.name || '')}"></label>
+    <label class="field"><span class="field-label">Name</span><input class="input" type="text" maxlength="30" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" placeholder="${esc(accountName() || 'Your name')}" data-prof="name" value="${esc(profile.name || '')}"></label>
     <div class="field prof-grid">${Object.keys(PROFILE_NUM).map(numField).join('')}</div>
-    <p class="muted prof-note">Weight is used to estimate calories burned. ${cloud.acct.me ? 'Saved to your account too.' : 'Everything stays on this phone.'}</p></div>`;
+    <p class="muted prof-note">${profNote()}</p></div>`;
+}
+// The parts of "About you" that follow the account, updated in place so the form keeps focus and what is typed.
+function refreshAboutCard() {
+  const input = $('#view [data-prof="name"]');
+  if (input) input.placeholder = accountName() || 'Your name';
+  const note = $('#view .prof-note');
+  if (note && note.textContent !== profNote()) note.textContent = profNote();
 }
 
 // Saves on 'change' (after editing a field). Empty or out-of-range numbers are stored as null.
@@ -596,6 +624,10 @@ function dashboard(s, a, readOnly) {
 
   const bouts = a?.bouts || [];
   const landings = bouts.flatMap((b) => b.landings);
+  // A finished session says plainly that it has no jumps; while recording the charts wait for the first ones.
+  const over = !!s && s.meta.status !== 'active';
+  const noJumps = over && !t?.jumps;
+  const none = (text) => `<p class="muted empty">${text}</p>`;
   const bigText = t ? num(t.jumps) : '0';
   const statusPill = readOnly
     ? `<span class="chip">${when(s.meta.startedAt)}</span>`
@@ -630,19 +662,19 @@ function dashboard(s, a, readOnly) {
   </div>
 
   <div class="card"><div class="card-head"><h3>Speed</h3><span>jumps / min over the session</span></div>
-    ${a ? speedSVG(a.speedSeries, a.bins, a.binS, t.durationS) : speedSVG([], null, 1, 60)}
-    <div class="legend"><span><i style="background:${COLORS.jump}"></i>jumping</span><span><i style="background:${COLORS.move}"></i>moving</span><span><i style="background:${COLORS.rest}"></i>resting</span><span><i style="background:${COLORS.nodata}"></i>no data</span></div>
+    ${noJumps ? none('No jumps in this session, so there’s no speed to chart. If you were skipping, wear the band snug on the outside of your ankle.') : `${a ? speedSVG(a.speedSeries, a.bins, a.binS, t.durationS) : speedSVG([], null, 1, 60)}
+    <div class="legend"><span><i style="background:${COLORS.jump}"></i>jumping</span><span><i style="background:${COLORS.move}"></i>moving</span><span><i style="background:${COLORS.rest}"></i>resting</span><span><i style="background:${COLORS.nodata}"></i>no data</span></div>`}
   </div>
 
   <div class="card"><div class="card-head"><h3>Rhythm</h3><span>last 48 jumps · bar height = jump height</span></div>
-    ${rhythmSVG(landings)}
-    <div class="legend"><span><i style="background:${COLORS.jump}"></i>single</span><span><i class="ringed" style="background:${COLORS.rest}"></i>double under</span><span><i style="background:${COLORS.move}"></i>alternating foot</span></div>
+    ${noJumps ? none('No jumps, so no rhythm to show.') : `${rhythmSVG(landings)}
+    <div class="legend"><span><i style="background:${COLORS.jump}"></i>single</span><span><i class="ringed" style="background:${COLORS.rest}"></i>double under</span><span><i style="background:${COLORS.move}"></i>alternating foot</span></div>`}
   </div>
 
-  <div class="card"><div class="card-head"><h3>Jumps per minute</h3><span>each bar = one minute</span></div>${perMinuteSVG(a?.perMinute || [])}</div>
+  <div class="card"><div class="card-head"><h3>Jumps per minute</h3><span>each bar = one minute</span></div>${noJumps ? none('No jumps in any minute.') : perMinuteSVG(a?.perMinute || [])}</div>
 
-  <div class="card"><div class="card-head"><h3>Sets</h3><span>${bouts.length ? `${bouts.length} so far · newest first` : 'none yet'}</span></div>
-    ${bouts.length ? `<div class="sets">${bouts.slice().reverse().map((b, k) => `<div class="set">${skillArt(b.skill, 'set-art')}<div class="set-main"><b>Set ${bouts.length - k} · ${SKILLS[b.skill].name}</b><small>${mmss(b.start)} · ${mmss(b.durationS)} · ${Math.round(b.jpm)}/min · ${one((9.81 * b.airtime * b.airtime) / 8 * 100)} cm</small></div><div class="set-val">${b.jumps}${b.doubles && b.skill === 'mixed' ? `<small>${b.doubles} DU</small>` : '<small>jumps</small>'}</div></div>`).join('')}</div>` : '<p class="muted empty">Sets appear after 3 jumps in a row.</p>'}
+  <div class="card"><div class="card-head"><h3>Sets</h3><span>${bouts.length ? `${bouts.length} so far · newest first` : over ? 'none' : 'none yet'}</span></div>
+    ${bouts.length ? `<div class="sets">${bouts.slice().reverse().map((b, k) => `<div class="set">${skillArt(b.skill, 'set-art')}<div class="set-main"><b>Set ${bouts.length - k} · ${SKILLS[b.skill].name}</b><small>${mmss(b.start)} · ${mmss(b.durationS)} · ${Math.round(b.jpm)}/min · ${one((9.81 * b.airtime * b.airtime) / 8 * 100)} cm</small></div><div class="set-val">${b.jumps}${b.doubles && b.skill === 'mixed' ? `<small>${b.doubles} DU</small>` : '<small>jumps</small>'}</div></div>`).join('')}</div>` : none(over ? 'No sets in this session.' : 'Sets appear after 3 jumps in a row.')}
   </div>
   ${readOnly ? markersCard(s) : `<div class="card"><div class="card-head"><h3>Live sensor</h3><span>total acceleration · last 4 s</span></div><div id="spark">${sparkSVG(state.live)}</div><div class="mono" id="sparkInfo"></div></div>`}
   <p class="foot muted">Skill labels are a first guess (beta). They get trained on your filmed sessions.</p>`;
@@ -687,7 +719,8 @@ async function historyView() {
       <div class="hist-main"><div class="hist-top"><b>${d.toLocaleString(undefined, { weekday: 'long', hour: '2-digit', minute: '2-digit' })}</b>${m.demo ? '<span class="tag soft">demo</span>' : ''}${m.status === 'active' ? `<span class="tag" style="background:${COLORS.rest}">recording</span>` : ''}</div>
       <small>${s ? `${mmss(s.durationS)} · <b>${num(s.jumps)}</b> jumps · ${Math.round(s.avgJpm)}/min${s.doubleUnders ? ` · ${s.doubleUnders} DU` : ''}` : `${mmss(m.n / m.hz)} recorded`}</small></div><span class="hist-go">${ICON.chevron}</span></button>`;
   });
-  return `<div class="page-head"><h1>History</h1><p class="muted">Sessions are saved on this phone.${est ? ` Using ${one((est.usage || 0) / 1e6)} MB.` : ''}</p></div>
+  const signedIn = !!cloud.acct.me;
+  return `<div class="page-head"><h1>History</h1><p class="muted" id="histNote" data-signed="${signedIn}">Sessions are saved on this phone${signedIn ? ' and backed up to your account' : ''}.${est ? ` Using ${one((est.usage || 0) / 1e6)} MB.` : ''}</p></div>
   ${rows.length ? `<div class="hist-list">${rows.join('')}</div>` : `<div class="card empty-state">${skillArt('rest', 'art')}<div><p><b>No sessions yet</b><span class="muted">Connect the band and tap start. Every session is saved here.</span></p><button class="pill dark small" data-tab="today">Go to Today</button></div></div>`}`;
 }
 
@@ -733,16 +766,24 @@ function backupStatus() {
   if (a.pending) return `${num(a.pending)} session${s(a.pending)} to upload`;
   return `Backed up · ${num(a.backedUp)} session${s(a.backedUp)}`;
 }
-function accountCardHTML() {
+// where: 'settings' (the full card) or 'profile' (signed in: one line that leads to Settings). The cloud
+// 'change' handler re-renders #account from its data-variant, so each tab keeps its own version.
+function accountCardHTML(where = 'settings') {
   const a = cloud.acct;
-  if (!a.me && a.available !== true) return '<div id="account" hidden></div>';
+  const id = `id="account" data-variant="${where}"`;
+  if (!a.me && a.available !== true) return `<div ${id} hidden></div>`;
   if (!a.me) {
-    return `<div class="card account" id="account"><div class="card-head"><h3>Account</h3><span>Optional</span></div>
+    return `<div class="card account" ${id}><div class="card-head"><h3>Account</h3><span>Optional</span></div>
       <p class="acct-lead"><b>Back up your sessions.</b> Sign in to save your sessions, profile and badges, and get them back on any phone.</p>
       <button class="pill dark gsi" data-act="signin"><span class="g-logo">${GOOGLE_G}</span><span>Sign in with Google</span></button>
       <p class="acct-note">Signing in also shares your recordings, without your name or email, to improve jump detection. You can turn sharing off here any time.</p></div>`;
   }
-  return `<div class="card account" id="account"><div class="card-head"><h3>Account</h3><span>${esc(a.me.email || a.me.name || 'Signed in')}</span></div>
+  if (where === 'profile') {
+    return `<div class="card acct-row" ${id}><span class="g-logo" aria-hidden="true">${GOOGLE_G}</span>
+      <div class="acct-row-main"><b>${esc(a.me.email || a.me.name || 'Signed in')}</b><small>${esc(backupStatus())}</small></div>
+      <button class="pill soft small" data-act="manage-account" aria-label="Manage account in Settings">Manage</button></div>`;
+  }
+  return `<div class="card account" ${id}><div class="card-head"><h3>Account</h3><span>${esc(a.me.email || a.me.name || 'Signed in')}</span></div>
     <div class="kv"><span>Backup</span><b>${esc(backupStatus())}</b></div>
     <label class="toggle"><input type="checkbox" role="switch" data-act="share-rec" ${a.me.share ? 'checked' : ''}><span>Share my recordings to improve jump detection</span></label>
     <p class="acct-note">Your raw sensor data, without your name or email, helps make the jump counts more accurate.</p>
@@ -753,8 +794,8 @@ function accountCardHTML() {
 // The "band" tab is Settings: band, appearance, data, wearing tips.
 function bandView() {
   const connected = state.band && state.bandState !== 'idle' && state.bandState !== 'disconnected';
-  return `<div class="page-head"><h1>Settings</h1><p class="muted">${bluetoothSupported() ? 'Connect over Bluetooth. Keep this page open while you train.' : 'This browser has no Bluetooth. Use Chrome on Android.'}</p></div>
-  ${accountCardHTML()}
+  return `<div class="page-head"><h1>Settings</h1><p class="muted">${bluetoothSupported() ? 'Your account, band, look and data.' : 'This browser has no Bluetooth. Use Chrome on Android.'}</p></div>
+  ${accountCardHTML('settings')}
   <div class="card"><div class="card-head"><h3>Band</h3><span>${connected ? 'Live data from the band' : 'Connect over Bluetooth'}</span></div>
     <div class="btn-grid" id="bandbtns">${bandButtonsHTML()}</div><div id="bandstats">${bandStatsHTML()}</div></div>
   <div class="card"><div class="card-head"><h3>Appearance</h3><span>Auto follows your phone’s light / dark setting</span></div>${appearanceHTML()}</div>
@@ -864,12 +905,14 @@ async function render(force = false) {
     v.innerHTML = html;
   } else if (state.tab === 'profile') {
     // Already on the profile: refresh the header, numbers and badges only, so the form keeps focus and what is typed.
+    // A part is replaced only when it changed, so the photo and medal art don't reload on every refresh.
     const head = $('#profileHead'), live = $('#profileLive');
     if (live && head && !entering && !force) {
       const parts = await profileLiveHTML();
       if (state.tab === 'profile' && live.isConnected) {
-        head.innerHTML = parts.head;
-        live.innerHTML = parts.body;
+        if (head.dataset.html !== parts.head) head.innerHTML = head.dataset.html = parts.head;
+        if (live.dataset.html !== parts.body) live.innerHTML = live.dataset.html = parts.body;
+        refreshAboutCard();
       }
       return;
     }
@@ -877,7 +920,9 @@ async function render(force = false) {
     const parts = await profileLiveHTML();
     clearTimeout(slow);
     if (state.tab !== 'profile') return; // left while loading
-    v.innerHTML = `<div id="profileHead">${parts.head}</div>${accountCardHTML()}<div id="profileLive">${parts.body}</div>${aboutCardHTML()}`;
+    v.innerHTML = `<div id="profileHead">${parts.head}</div>${accountCardHTML('profile')}<div id="profileLive">${parts.body}</div>${aboutCardHTML()}`;
+    $('#profileHead').dataset.html = parts.head;
+    $('#profileLive').dataset.html = parts.body;
   } else if (state.tab === 'skills') v.innerHTML = skillsView();
   else if (state.tab === 'band') v.innerHTML = bandView();
   ringRunsShown = +($('#view .ring')?.dataset.runs || 0);
@@ -962,6 +1007,13 @@ const actions = {
   'theme-light': () => setTheme('light'),
   'theme-dark': () => setTheme('dark'),
   signin: () => cloud.signIn(),
+  // Profile's account line: open Settings with the Account card in view.
+  'manage-account': async () => {
+    state.tab = 'band';
+    window.scrollTo(0, 0);
+    await render();
+    $('#account')?.scrollIntoView({ block: 'nearest' });
+  },
   signout: async () => {
     await cloud.signOut();
     toast('Signed out. Your sessions stay on this phone.');
@@ -1077,9 +1129,14 @@ setInterval(() => {
 
 // ---------- cloud backup ----------
 cloud.events.addEventListener('change', () => {
-  const el = $('#account'); // on Settings and Profile
-  if (el && !onStyleGuide()) el.outerHTML = accountCardHTML();
+  const el = $('#account'); // on Settings (full card) and Profile (one line while signed in)
+  if (el && !onStyleGuide()) el.outerHTML = accountCardHTML(el.dataset.variant);
   if (document.body.classList.contains('is-welcome')) render(); // the welcome's step depends on the account
+  else if (state.tab === 'profile' && $('#profileHead')) render(); // the account's name and photo, until they set their own
+  else if (state.tab === 'history') {
+    const note = $('#histNote'); // says whether sessions are backed up
+    if (note && note.dataset.signed !== String(!!cloud.acct.me)) render();
+  }
 });
 // New data from the account (sessions, profile, badges): reload what the screens show.
 cloud.events.addEventListener('data', async () => {

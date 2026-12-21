@@ -28,7 +28,7 @@ const write = (k, v) => {
 export const events = new EventTarget(); // 'change': account or sync status · 'data': new data on this phone
 export const acct = {
   available: null, // null: not checked yet · false: no server here · true
-  me: read(K_ME, null), // { key, email, name, share, owner } or null
+  me: read(K_ME, null), // { key, email, name, avatar, share, owner } or null
   syncing: false,
   pending: 0, // finished sessions on this phone not uploaded yet
   backedUp: 0, // sessions of this account on this phone
@@ -70,7 +70,7 @@ async function api(path, { method = 'GET', json, body, binary = false, timeoutMs
 }
 
 function setMe(me) {
-  acct.me = me ? { key: me.key, email: me.email, name: me.name, share: !!me.share, owner: !!me.owner } : null;
+  acct.me = me ? { key: me.key, email: me.email, name: me.name, avatar: me.avatar || '', share: !!me.share, owner: !!me.owner } : null;
   write(K_ME, acct.me);
   countLocal();
 }
