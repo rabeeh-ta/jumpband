@@ -682,7 +682,7 @@ function dashboard(s, a, readOnly) {
 
 function markersCard(s) {
   const m = s.meta.markers || [];
-  return `<div class="card"><div class="card-head"><h3>Sync marks</h3><span>for lining up video</span></div>${m.length ? m.map((x) => `<div class="mono">${mmss((x.index || 0) / s.meta.hz)} into session · ${new Date(x.wallMs).toLocaleTimeString()} (${x.source})</div>`).join('') : '<p class="muted empty">No marks. Tap the flag during a session to mark a moment.</p>'}</div>`;
+  return `<div class="card"><div class="card-head"><h3>Sync marks</h3><span>for lining up video</span></div>${m.length ? m.map((x) => `<div class="mono">${mmss((x.index || 0) / s.meta.hz)} into session · ${new Date(x.wallMs).toLocaleTimeString()} (${x.source})</div>`).join('') : '<p class="muted empty">No marks. To line up a video, stomp 3 times with the band foot, 2 s apart, while filming.</p>'}</div>`;
 }
 
 // ---------- skills ----------

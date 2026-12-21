@@ -44,8 +44,9 @@ pio device monitor       # serial log; status line every 5 s
   with or without a phone connected.
 - Idle compression: after 1 s of stillness (|a| between 0.95 and 1.05 g, all gyro axes under 8 dps)
   the band sends "idle from A to B" instead of samples. It keeps 0.25 s before movement resumes.
-- Sync marks come from the app's flag button. When filming without the app, stomp 3 times with the
-  band foot, 2 seconds apart (the gaps keep the stomps from counting as jumps).
+- To line up a video, stomp 3 times with the band foot, 2 seconds apart, while filming (the gaps
+  keep the stomps from counting as jumps). Older sessions may also hold marks from the app's former
+  flag button; `markSync` still records them if called.
 - Without the display, M5Unified detects the board as an "AtomS3R-Ext" (board 143). The firmware
   still reads G41 and drives the LP5562 in case a button or light is wired up later.
 - Don't open the USB serial port while the band holds data you need: opening it can reset the
