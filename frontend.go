@@ -15,7 +15,8 @@ func init() {
 	mime.AddExtensionType(".woff2", "font/woff2")
 }
 
-// frontend serves the app from app/ (no build step). Paths that aren't files get index.html.
+// frontend serves the app from app/ (no build step). Paths without an extension that aren't
+// files get index.html; missing files (paths with an extension) get 404.
 // File names aren't hashed, so nothing is cached as immutable: every response is no-cache and the
 // app's own service worker keeps the offline copy.
 func frontend(files embed.FS) http.Handler {
@@ -27,6 +28,12 @@ func frontend(files embed.FS) http.Handler {
 		}
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 		if st, err := fs.Stat(root, name); name == "" || err != nil || st.IsDir() {
+			// A missing file (an image not drawn yet, say) is a 404, so the page's fallback runs
+			// at once. Only extensionless paths are app routes that get the page itself.
+			if name != "" && err != nil && path.Ext(name) != "" {
+				http.NotFound(w, r)
+				return
+			}
 			name = "index.html"
 		}
 		w.Header().Set("Cache-Control", "no-cache")

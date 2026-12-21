@@ -20,3 +20,4 @@ recordings/*
 /build/
 /data/
 .env.deploy
+/.claude/worktrees/

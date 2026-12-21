@@ -332,6 +332,81 @@ Notes:
 
 ---
 
+## 6. Coming-soon skills for the app (2026-12-21)
+
+The Skills tab (`SKILL_CARDS` in `app/js/app.js`) lists 10 skills: bounce, double, mixed, alternate, highknees, boxer, shuffle, skier, jacks, crisscross. The jumper will film more skills to train the detector. This section picks the next cards, shown as "coming soon" until they are trained. They are labels and pictures only: nothing here is detected yet.
+
+### 6.1 How they were chosen
+
+- **Start:** the §1 skills the tab doesn't list. **Then:** footwork that recurs across fitness and PE lists: Crossrope's 15 exercises [7], Nike's 6 [37], Elite Jumps' top 10 [36], the JMU move sheet [6] and skip-hop's school skill list [35].
+- **Competition sources say little here.** IJRU scores any footwork as level 0.5 (slow) or 1 (fast), names only the can-can, and does not score a basic double bounce or a basic side swing [3].
+- **Kept** a skill if it appears in at least two fitness or PE lists, a gym jumper plausibly does it, and one ankle has a real chance to see it.
+- **At most two cards are arm-only or advanced**, and they say so.
+- **Skipped names the tab already covers:** forward shuffle (Shuffle), speed step and running in place (Alternate step), lateral jumps and slalom (Skier [35][37]), side straddle (Jumping jacks), crossover (Criss-cross).
+
+### 6.2 Candidates checked
+
+| Candidate | Other names | Sources | What one ankle sees | Decision |
+|---|---|---|---|---|
+| **Double bounce** | forward double bounce, rebound bounce | [3][35] | **Partial.** "Jump over the rope, then do a little bounce while the rope is above your head" [35]. Two landings per slow rope turn: a jump, then a smaller rebound. Without that big/small pattern it reads as a fast bounce and counts double **[E]**. | Add |
+| **Bell** | front-to-back | [6][12][35] | **Feasible.** Forward/back bursts that flip sign every turn, with no change in foot angle (§3.2) **[E]**. skip-hop: about 30 cm forward and back [35] **[S]**. | Add |
+| **Scissors** | forward straddle, front straddle | [6][12][35] | **Feasible.** A landing every turn plus a shank pitch that alternates (front foot flat, rear heel up) **[E]**. JMU switches every jump [6]; skip-hop goes through feet together between splits [35]. | Add |
+| **Heel-toe taps** | heel to toe, heel toe step, heel and toe jumps, heel taps | [6][7][13][35][37] | **Partial.** Strong hops and light taps alternate while the foot reaches forward or back. Close to scissors, mummy kicks and the forward shuffle **[E]**. Names vary: Nike's version taps the back toe and front heel together, like scissors [37]. | Add |
+| **Single-leg hops** | single foot, one-foot hop, hopping on one leg | [6][7][19][35][37] | **Partial.** On the band leg: a landing every turn with longer contact than a two-foot bounce (0.26–0.28 s vs 0.22 s) [19] **[S]**. On the other leg the band hangs with no impacts and looks like rest **[E]**. | Add |
+| **Mummy kicks** | – | [7][36] | **Partial.** The band foot lands every 2nd turn and swings forward straight-legged on the turns between. Close to the forward shuffle [9] and heel taps **[E]**. | Add |
+| **Twist** | half twist, full twist, half/full twister, twister | [6][7][35] | **Feasible.** The feet stay together while the toes swing between 2 and 10 o'clock [6]: about 120° per jump in the full twist and 60° in the half twist **[C]** (30° per clock hour). This is rotation about the shin's long axis, which no listed skill has **[E]**. | Add |
+| **Cross feet** | X-foot cross, X, criss-cross feet | [6][35] | **Partial.** Side to side like jumping jacks, and the band foot ends in front on one cross and behind on the next **[E]**. Needs labelled data to tell it from jacks. | Add |
+| **Side swing** | side swing to jump | [3][6][7][13] | **No (arms only).** The rope never passes under the feet. With no free-fall the band can keep it out of the jump count, but it can't confirm a side swing **[E]**. | Add, marked arm-only |
+| **Triple under** | TU, triple swing | [1][3][38] | **Partial.** The longest flight of any skill. Rise 15.3 cm vs 5.2 cm for a single in 10 trained athletes [38] **[S]**, so flight ≈ 0.35 s vs 0.21 s **[C]** (t = √(8h/g)). That overlaps a big double under (0.28–0.33 s, §2), and the band can't count rope passes **[E]**. | Add, marked advanced |
+| Can-can | – | [3][6][35] | Feasible. A 4-turn pattern on one leg: knee up, feet together, straight kick, feet together **[E]**. | Next in line. Intermediate (JMU "I" [6]) and missing from the fitness lists [7][36][37] |
+| Skip step (2 hops per foot) | skip knees, kick-step, double tap | [8][12][13] | Partial. Landing pairs L, L, R, R (§3.2) **[E]**. | Not now. The tab's Alternate step card already calls the jogging step a "skip step". Confirm on video which one the jumper means (§1.2) |
+| Forward shuffle | – | [6][9] | Partial (§3.2). | On the tab already (Shuffle) |
+| 180 / 360 turn | half turn, full turn | [3][35][36] | Partial. The whole-body turn is a clear yaw event, but the side swing around it has no jumps, and backwards jumping after it looks like a bounce **[E]**. | Not now. Freestyle, rare in gym workouts |
+| Backwards jumping | – | [6][7] | No. Only the rope direction changes. The feet bounce **[E]**. | Not needed: it already counts as Bounce |
+| Power jump (high single) | a DU alias in §1; some use it for a high single **[E]** | – | Partial. A high bounce at bounce cadence: the hard pair in §3.3 **[E]**. | Not now. It would blur double-under detection |
+| Crossed double under, side under, EB, toad, crougar | – | [3][7][35] | No: arm crosses. A toad lifts one leg over an arm, which shows only if it is the band leg **[E]**. | Not now. Arm tricks, mostly advanced |
+| Frog (IJRU power skill), ribbet (squat bounce) | – | [3][6] | Frog: hands to the floor, a big orientation change. Ribbet: a crouched bounce **[E]**. | Not fitness footwork |
+| Wounded duck, Dr. Pepper, rocker, pendulum, fling, grapevine, peek-a-boo, razzle dazzle | – | [6][35] | Various | Not now. School and award combos, rare in a gym |
+
+### 6.3 Recommended cards
+
+Ten cards, two of them flagged (side swing is arm-only, triple unders are advanced). Card text follows the voice of `SKILL_CARDS`.
+
+| Key | Name | Card text (`how`) | One ankle | Phase-1 class until trained (§5.1) | Rope turns per band-foot landing |
+|---|---|---|---|---|---|
+| `doublebounce` | Double bounce | Two small hops for each slow rope pass: one over the rope, one while it's overhead. | Partial | Bounce (miscounts ×2) | ½ **[E]** |
+| `bell` | Bell | Feet together, hopping forward and back over an imaginary line, like a bell swinging. | Feasible | Front–back | 1 |
+| `scissors` | Scissors | Land with one foot forward and one back, then switch them on the next jump. | Feasible | Front–back | 1 |
+| `heeltoe` | Heel-toe taps | Hop on one foot while the other taps its heel in front, then its toe behind. Then switch feet. | Partial | Front–back | 1 per contact, hops and taps **[E]** |
+| `singleleg` | Single-leg hops | Hop on one foot with the other lifted behind you. Switch legs halfway. | Partial | Bounce (band leg). Unknown (other leg) | 1 (band leg). None seen (other leg) |
+| `mummy` | Mummy kicks | Feet take turns kicking straight out in front, legs stiff and low, like a movie mummy. | Partial | Alternating step | 2 **[E]** |
+| `twist` | Twist | Feet together, hips turn so your toes point left, then right, on each jump. | Feasible | Bounce | 1 |
+| `crossfeet` | Cross feet | Like jumping jacks, but the feet cross instead of closing. Switch which foot is in front. | Partial | Lateral | 1 |
+| `sideswing` | Side swing | Swing the rope beside you instead of jumping it, for active rest. The band can't see your arms. | No (arms only) | Not jumping | 0 |
+| `triple` | Triple unders | Three rope passes in one big jump. Advanced: get double unders steady first. | Partial (advanced) | Double under (miscounts 3 as 2) | 3 |
+
+| Key | Picture (one frame of the existing character) | What to film (§5.3 protocol) |
+|---|---|---|
+| `doublebounce` | Mid-rebound with feet together just off the floor and knees soft, handles at hip height, the rope high overhead at the top of its arc rather than at the feet. | 3 × 30 s with a slow rope. Say "double bounce" so it isn't labelled as a basic bounce. |
+| `bell` | Feet together hopping forward over a short tape line on the floor, body upright, handles at hip height, the rope loop passing under the feet. | 3 × 30 s at a comfortable and a fast pace, with the side-view camera. |
+| `scissors` | Just before landing with legs split front to back, right foot forward and flat, left foot back on its toes, handles at hip height, the rope under the feet. | 3 × 30 s at a comfortable and a fast pace, switching feet every jump. |
+| `heeltoe` | Standing on the left foot with the right leg reaching forward, right heel on the floor and toes up, handles at hip height, the rope loop just behind the feet. | 3 × 30 s, starting once on each foot. Say so if you do heel-only taps. |
+| `singleleg` | Hopping on the right foot with the left knee bent and the left foot lifted behind at shin height, handles at hip height, the rope passing under the right foot. | 2 × 30 s on the band leg and 2 × 30 s on the other leg, labelled separately. |
+| `mummy` | Hopping on the left foot with the right leg kicked straight out in front at shin height and toes pulled up, handles at hip height, the rope under the left foot. | 3 × 30 s at a comfortable and a fast pace, starting once on each foot. |
+| `twist` | In the air with feet together, hips and toes turned about 45° to one side while the chest and shoulders still face forward, handles at hip height, the rope under the feet. | 3 × 30 s: one set left–right (full twist), one set left–front–right–front (half twist). |
+| `crossfeet` | Landing with the legs crossed at the shins, right foot in front of the left and feet close together, handles at hip height, the rope just under the feet. | 3 × 30 s. Say which foot crosses in front first. |
+| `sideswing` | Standing with feet flat and together, both handles held together in front of the hips, the rope swinging in a loop beside the right side of the body. | 3 × 30 s with the feet still, plus 1 set of side swing then jump, so the model learns "not a jump". |
+| `triple` | High in the air with knees slightly tucked, handles close to the hips, and three faint blurred rope loops around the body to show three passes. | 3 sets of as many triple unders as you can, singles between them are fine. Say "miss" when the rope catches. |
+
+### 6.4 Caveats
+
+- **Thin sources for two cards.** Crossrope names mummy kicks and the half and full twist but gives no written steps; its tutorials are videos [7]. The mummy kick definition comes from Elite Jumps ("kick one foot out like a mummy in the movies would walk") [36] and is otherwise common usage **[E]**. The twist definition is JMU's and skip-hop's twister [6][35]; that Crossrope means the same move is an assumption **[E]**. Confirm both on the first video.
+- **Triple-under numbers rest on one small study.** 10 trained male athletes, metronome at 20 triples/min, motion capture and a force plate [38]. Its take-off velocity (0.98 m/s, which implies ~5 cm of rise **[C]**) doesn't match its 15.3 cm displacement. The study times its phases from the top of the head, so the displacement may include body extension. Treat ~0.35 s of flight as rough **[E]**.
+- **Mummy kicks may be this jumper's "shuffle".** If the first shuffle video shows straight-leg kicks, merge the two cards instead of training both.
+- **New footwork gets the §5.3 protocol:** same ankle, the skill name said aloud, a comfortable and a fast pace, and each lead foot for one-foot-at-a-time skills.
+
+---
+
 ## References
 
 1. IJRU Judging Manual, Speed: Counting. https://rules.ijru.sport/judging-manual/speed/counting
@@ -368,3 +443,7 @@ Notes:
 32. K. MacDonald et al., "Validation of an inertial measurement unit for the measurement of jump count and height", *Physical Therapy in Sport* (2017). https://www.sciencedirect.com/science/article/abs/pii/S1466853X16302061. Numbers taken from "Use, Validity and Reliability of Inertial Movement Units in Volleyball: Systematic Review", https://pmc.ncbi.nlm.nih.gov/articles/PMC10142445/
 33. M. Straczkiewicz, E.J. Huang, J.-P. Onnela, "A 'one-size-fits-most' walking recognition method for smartphones, smartwatches, and wearable accelerometers", arXiv:2207.07443. https://arxiv.org/abs/2207.07443
 34. IJRU Judging Manual, Speed (human and AI judge score validity). https://rules.ijru.sport/judging-manual/speed/
+35. skip-hop, "Skipping Skills for Schools: Every Skill and Game" (72 skills with skip-hop award levels; no date). https://www.skip-hop.co.uk/advanced-individual-skipping-skills/
+36. Elite Jumps, "Top 10 Jump Rope Tricks: Beginner to Advanced". https://elitejumps.co/blogs/guides/top-10-fundamental-jump-rope-tricks-from-beginner-to-advanced
+37. Nike (Brian Nunez, Nike Master Trainer), "Six Ways to Use a Jump Rope" (no date). https://www.nike.com/gb/training/how-to-jump-rope
+38. Y. Tian, "Biomechanical Properties of Multi-Swing and Single-Swing Rope Skipping Actions", *Molecular & Cellular Biomechanics* 18(1) (2021), doi:10.32604/mcb.2021.014394. https://file.techscience.com/ueditor/files/TSP_MCB-18-1/TSP_MCB_14394/TSP_MCB_14394.pdf. Note: Table 3 gives maximum vertical displacement 5.23 ± 1.21 cm (single swing) and 15.34 ± 1.11 cm (triple swing); flight here is computed from those with t = √(8h/g).
