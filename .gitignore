@@ -15,3 +15,8 @@ recordings/*
 
 # OS
 .DS_Store
+
+# CraftIt server
+/build/
+/data/
+.env.deploy

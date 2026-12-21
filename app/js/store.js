@@ -86,6 +86,31 @@ export async function deleteSession(id, n) {
   });
 }
 
+// ---------- for cloud backup (cloud.js) ----------
+
+export async function getMeta(id) {
+  const d = await db();
+  return reqP(d.transaction('sessions').objectStore('sessions').get(id));
+}
+
+export async function putMeta(meta) {
+  await tx(['sessions'], 'readwrite', (t) => t.objectStore('sessions').put(meta));
+}
+
+// One stored chunk ({ raw: Int16Array, status: Uint8Array }), or undefined.
+export async function getChunk(id, c) {
+  const d = await db();
+  return reqP(d.transaction('chunks').objectStore('chunks').get(`${id}:${c}`));
+}
+
+// [[c, { raw, status }], ...] downloaded from the account.
+export async function putChunks(id, list) {
+  await tx(['chunks'], 'readwrite', (t) => {
+    const cs = t.objectStore('chunks');
+    for (const [c, v] of list) cs.put(v, `${id}:${c}`);
+  });
+}
+
 export async function storageEstimate() {
   try {
     return await navigator.storage.estimate();

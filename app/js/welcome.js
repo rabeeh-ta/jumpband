@@ -5,7 +5,7 @@
 // into #view with body.is-welcome, and calls leaveWelcome() when the band connects so the page
 // "turns into" the app. Styles: css/welcome.css (scoped under .welcome). Flat colours only.
 
-const SKIP_KEY = 'welcomeSkipped'; // sessionStorage: "Look around first" in this visit
+const SKIP_KEY = 'welcomeSkipped'; // localStorage: the welcome has been seen (looked around, or a band connected)
 const HERO = 'assets/site/welcome-hero.png'; // 452×760, transparent: mid-jump, rope overhead, band on the ankle
 const REPO = 'https://github.com/rabeeh-ta/jumpband';
 const LAZY = 'loading="lazy" decoding="async" alt="" draggable="false"';
@@ -251,24 +251,23 @@ export async function promptInstall() {
 // ---------- when to show it ----------
 const skipped = () => {
   try {
-    return sessionStorage.getItem(SKIP_KEY) === '1';
+    return localStorage.getItem(SKIP_KEY) === '1' || sessionStorage.getItem(SKIP_KEY) === '1'; // sessionStorage: older versions
   } catch {
     return false;
   }
 };
 
-/** "Look around first": no welcome again in this tab. */
+/** "Look around first", a band connected, or there is already something to look at: no welcome again. */
 export function skipWelcome() {
   try {
-    sessionStorage.setItem(SKIP_KEY, '1');
+    localStorage.setItem(SKIP_KEY, '1');
   } catch {}
 }
 
 /**
- * The app shows only once the band is connected: the welcome is up whenever it is not, in a
- * browser tab and in the installed app alike, unless "Look around first" was tapped in this
- * visit (sessionStorage). It stays up while 'connecting' (its button shows "Connecting…") and
- * leaves on 'connected'. 'reconnecting' (a brief drop mid-session) keeps the app on screen.
+ * The welcome is the first screen only: it shows until "Look around first" is tapped or a band
+ * connects (remembered in localStorage), and never comes back after that, band or no band. The app
+ * can be browsed without the band. It stays up while 'connecting' (its button shows "Connecting…").
  */
 export function shouldShowWelcome({ bandState = 'idle' } = {}) {
   if (bandState === 'connected' || bandState === 'reconnecting') return false;
@@ -277,8 +276,8 @@ export function shouldShowWelcome({ bandState = 'idle' } = {}) {
 
 /**
  * Plays the exit (~250 ms fade and zoom toward the art) on the welcome root, or on the .welcome
- * inside `el`, then resolves. Resolves at once under prefers-reduced-motion. (It does not mark the
- * welcome as skipped: it comes back whenever the band is no longer connected.) Briefly sets body.welcome-arrive so the header and nav
+ * inside `el`, then resolves. Resolves at once under prefers-reduced-motion. (The caller marks the
+ * welcome as seen with skipWelcome().) Briefly sets body.welcome-arrive so the header and nav
  * ease in once body.is-welcome is removed.
  */
 export function leaveWelcome(el) {

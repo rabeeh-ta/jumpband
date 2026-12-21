@@ -1,7 +1,7 @@
 // Jump service worker: network-first with cache fallback, so the app opens offline at the gym.
 // Fresh files are used whenever the network answers; the cached shell is the fallback.
 
-const CACHE = 'jump-shell-v29';
+const CACHE = 'jump-shell-v31';
 const SHELL = [
   './',
   'index.html',
@@ -11,6 +11,7 @@ const SHELL = [
   'js/analysis.js',
   'js/session.js',
   'js/store.js',
+  'js/cloud.js',
   'js/ble.js',
   'js/charts.js',
   'js/icons.js',
@@ -68,6 +69,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Account and backup requests always go to the server: never cached, never answered offline.
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/')) return;
   event.respondWith(networkFirst(req));
 });
 

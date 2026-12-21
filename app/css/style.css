@@ -2157,3 +2157,56 @@ input[type='range']::-moz-range-thumb {
   font-size: var(--t-caption);
   line-height: 1.45;
 }
+
+/* ---------- account (optional cloud backup) ---------- */
+.acct-lead {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.acct-lead b {
+  color: var(--ink);
+}
+.account .gsi {
+  margin-top: var(--s-4);
+}
+.g-logo {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: calc(var(--s-2) * -1);
+  border-radius: 50%;
+  background: #fff;
+}
+.pill .g-logo svg {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.acct-note {
+  margin-top: var(--s-3);
+  color: var(--muted);
+  font-size: var(--t-caption);
+  line-height: 1.45;
+}
+.account .toggle {
+  margin-top: var(--s-3);
+}
+.acct-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-4);
+}
+.acct-actions a.pill {
+  text-decoration: none;
+}
+.acct-delete {
+  display: block;
+  margin: var(--s-3) 0 0 calc(var(--s-2) * -1);
+}
+.moved .pill {
+  margin-top: var(--s-4);
+  text-decoration: none;
+}

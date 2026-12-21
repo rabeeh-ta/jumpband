@@ -1,6 +1,10 @@
 # Jump: ankle-worn jump rope tracker
 
-**Open the app: https://rabeeh-ta.github.io/jumpband/** (Chrome on Android, needs the band)
+**Open the app: https://jumpband.craftit.here/** (Chrome on Android, needs the band)
+
+Signing in with Google is optional: it backs up sessions, profile and badges, and shares recordings to
+improve jump detection (switch that off in Settings). The server is a small Go app on CraftIt (`main.go`,
+`api.go`, `export.go`); see `AGENTS.md`. The old GitHub Pages address forwards there.
 
 An M5Stack AtomS3R strapped to one ankle records motion at 200 Hz. A phone web app connects to it over
 Bluetooth and counts jumps, speed (jumps/min), jump height, double unders and sets. It also splits the
@@ -13,6 +17,7 @@ app/                   phone web app (no build step): open index.html from a ser
   js/session.js        session data model (samples by sequence number, idle ranges, CSV export)
   js/ble.js            Web Bluetooth connection
   js/store.js          sessions saved on the phone (IndexedDB)
+  js/cloud.js          optional Google sign-in and cloud backup (talks to the Go server)
   js/sharecard.js      session share image (1080×1350 PNG, current palette + theme)
   js/app.js, charts.js, icons.js   UI
 docs/jump-rope-skills.md   skills research: definitions, numbers, what one ankle can and cannot see

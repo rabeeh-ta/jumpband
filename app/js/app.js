@@ -2,6 +2,7 @@ import { analyze, ACT, SKILLS, DEFAULTS } from './analysis.js';
 import { Session } from './session.js';
 import { Band, LIVE, bluetoothSupported } from './ble.js';
 import * as store from './store.js';
+import * as cloud from './cloud.js';
 import { ringSVG, speedSVG, rhythmSVG, perMinuteSVG, sparkSVG, miniRingSVG, COLORS } from './charts.js';
 import { ICON, skillArt } from './icons.js';
 import { renderShareCard } from './sharecard.js';
@@ -76,6 +77,7 @@ function attachBand(band) {
   band.addEventListener('status', async (e) => {
     state.bandState = e.detail.state;
     state.bandDetail = e.detail.detail;
+    if (e.detail.state === 'connected') skipWelcome(); // seen it: the app opens straight to its screens from now on
     if (e.detail.state === 'connected' && document.body.classList.contains('is-welcome')) {
       await leaveWelcome($('#view'));
       state.tab = 'today';
@@ -241,6 +243,7 @@ async function finishSession(msg) {
   state.analyzedVersion = s.version;
   s.meta.summary = summarize(state.analysis);
   await store.saveSession(s, true);
+  cloud.sync();
   releaseWakeLock();
   toast(msg || `Saved: ${num(s.meta.summary.jumps)} jumps`);
   buzz([25, 70, 25]);
@@ -460,7 +463,10 @@ function noteBests(sum, atMs, live) {
       buzz([30, 60, 30, 60, 80]);
     }
   }
-  if (changed) localStorage.setItem('badges', JSON.stringify(badges.unlocked));
+  if (changed) {
+    localStorage.setItem('badges', JSON.stringify(badges.unlocked));
+    cloud.badgesChanged();
+  }
 }
 
 function badgesCard() {
@@ -534,7 +540,7 @@ function aboutCardHTML() {
   return `<div class="card about"><div class="card-head"><h3>About you</h3><span>All optional</span></div>
     <label class="field"><span class="field-label">Name</span><input class="input" type="text" maxlength="30" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" placeholder="Your name" data-prof="name" value="${esc(profile.name || '')}"></label>
     <div class="field prof-grid">${Object.keys(PROFILE_NUM).map(numField).join('')}</div>
-    <p class="muted prof-note">Weight is used to estimate calories burned. Everything stays on this phone.</p></div>`;
+    <p class="muted prof-note">Weight is used to estimate calories burned. ${cloud.acct.me ? 'Saved to your account too.' : 'Everything stays on this phone.'}</p></div>`;
 }
 
 // Saves on 'change' (after editing a field). Empty or out-of-range numbers are stored as null.
@@ -556,6 +562,7 @@ function saveProfileField(el) {
   try {
     localStorage.setItem('profile', JSON.stringify(profile));
   } catch {}
+  cloud.profileChanged();
   toast(msg);
   if (k === 'name' && state.tab === 'profile') render();
 }
@@ -712,6 +719,56 @@ function bandButtonsHTML() {
   return main;
 }
 
+// ---------- account (optional cloud backup) ----------
+// Lives in Settings, above Data. Hidden where there is no backup server (GitHub Pages, a static server).
+const GOOGLE_G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2A11.9 11.9 0 0 1 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3a12 12 0 0 1-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
+function backupStatus() {
+  const a = cloud.acct;
+  const s = (n) => (n === 1 ? '' : 's');
+  if (a.syncing && a.pending) return `Uploading ${num(a.pending)} session${s(a.pending)}…`;
+  if (a.offline && a.pending) return `Waiting for internet · ${num(a.pending)} to upload`;
+  if (a.error) return a.error;
+  if (a.pending) return `${num(a.pending)} session${s(a.pending)} to upload`;
+  return `Backed up · ${num(a.backedUp)} session${s(a.backedUp)}`;
+}
+function accountCardHTML() {
+  const a = cloud.acct;
+  if (!a.me && a.available !== true) return '<div id="account" hidden></div>';
+  if (!a.me) {
+    return `<div class="card account" id="account"><div class="card-head"><h3>Account</h3><span>Optional</span></div>
+      <p class="acct-lead"><b>Back up your sessions.</b> Sign in to save your sessions, profile and badges, and get them back on any phone.</p>
+      <button class="pill dark gsi" data-act="signin"><span class="g-logo">${GOOGLE_G}</span><span>Sign in with Google</span></button>
+      <p class="acct-note">Signing in also shares your recordings, without your name or email, to improve jump detection. You can turn sharing off here any time.</p></div>`;
+  }
+  return `<div class="card account" id="account"><div class="card-head"><h3>Account</h3><span>${esc(a.me.email || a.me.name || 'Signed in')}</span></div>
+    <div class="kv"><span>Backup</span><b>${esc(backupStatus())}</b></div>
+    <label class="toggle"><input type="checkbox" role="switch" data-act="share-rec" ${a.me.share ? 'checked' : ''}><span>Share my recordings to improve jump detection</span></label>
+    <p class="acct-note">Your raw sensor data, without your name or email, helps make the jump counts more accurate.</p>
+    <div class="acct-actions"><button class="pill outline small" data-act="signout">Sign out</button>${a.me.owner ? '<a class="pill soft small" href="/api/research/export" download>Download shared recordings</a>' : ''}</div>
+    <button class="sheet-link acct-delete" data-act="cloud-delete">Delete my account copy</button></div>`;
+}
+
+// ---------- moved off GitHub Pages ----------
+// The app now lives on its own server (sign-in and backup need one). A browser with no sessions under the
+// old GitHub Pages address just goes there; one with sessions keeps working here, with a notice.
+const HOME = 'https://jumpband.craftit.here/';
+const movedHTML = () => `<div class="card moved"><div class="card-head"><h3>Jump has moved</h3><span>${HOME.replace(/^https:\/\/|\/$/g, '')}</span></div>
+  <p class="muted">Open Jump at its new address to sign in and back up new sessions. The sessions on this phone stay here: come back to this page to see them.</p>
+  <a class="pill dark small" href="${HOME}">Open the new Jump</a></div>`;
+async function leaveGithubPages() {
+  if (!location.hostname.endsWith('github.io')) return false;
+  let mine = [];
+  try {
+    mine = (await store.listSessions()).filter((m) => !m.demo);
+  } catch {}
+  if (!mine.length) {
+    location.replace(HOME + location.search + location.hash);
+    return true;
+  }
+  state.moved = true;
+  return false;
+}
+
 // The "band" tab is Settings: band, appearance, data, wearing tips.
 function bandView() {
   const connected = state.band && state.bandState !== 'idle' && state.bandState !== 'disconnected';
@@ -719,6 +776,7 @@ function bandView() {
   <div class="card"><div class="card-head"><h3>Band</h3><span>${connected ? 'Live data from the band' : 'Connect over Bluetooth'}</span></div>
     <div class="btn-grid" id="bandbtns">${bandButtonsHTML()}</div><div id="bandstats">${bandStatsHTML()}</div></div>
   <div class="card"><div class="card-head"><h3>Appearance</h3><span>Auto follows your phone’s light / dark setting</span></div>${appearanceHTML()}</div>
+  ${accountCardHTML()}
   <div class="card"><h3>Data</h3>
     <label class="toggle"><input type="checkbox" role="switch" data-act="sendall" ${state.sendAll ? 'checked' : ''}><span>Send every sample, even when still (more data, slower catch-up)</span></label>
   </div>
@@ -836,6 +894,7 @@ async function render(force = false) {
     v.innerHTML = `<div id="profileLive">${html}</div>${aboutCardHTML()}`;
   } else if (state.tab === 'skills') v.innerHTML = skillsView();
   else if (state.tab === 'band') v.innerHTML = bandView();
+  if (state.moved && key !== 'components' && !v.querySelector('.moved')) v.insertAdjacentHTML('afterbegin', movedHTML());
   ringRunsShown = +($('#view .ring')?.dataset.runs || 0);
   animateHero(entering);
   // Soft entrance only when the screen changes, not on the live 1 s refresh.
@@ -899,8 +958,9 @@ const actions = {
   'share-view': () => openShare(state.view.session, state.view.analysis),
   'delete-view': async () => {
     const s = state.view.session;
-    if (!confirm('Delete this session from the phone?')) return;
+    if (!confirm(cloud.acct.me ? 'Delete this session from the phone and your account?' : 'Delete this session from the phone?')) return;
     await store.deleteSession(s.meta.id, s.n);
+    cloud.sessionDeleted(s.meta.id);
     if (state.session?.meta.id === s.meta.id) { state.session = null; state.analysis = null; }
     state.tab = 'history';
     render();
@@ -915,6 +975,16 @@ const actions = {
   'theme-auto': () => setTheme('auto'),
   'theme-light': () => setTheme('light'),
   'theme-dark': () => setTheme('dark'),
+  signin: () => cloud.signIn(),
+  signout: async () => {
+    await cloud.signOut();
+    toast('Signed out. Your sessions stay on this phone.');
+  },
+  'cloud-delete': async () => {
+    if (!confirm('Delete everything saved in your account? Your sessions stay on this phone.')) return;
+    await cloud.deleteCloud();
+    toast('Your account copy is deleted. Your sessions stay on this phone.');
+  },
 };
 
 document.addEventListener('click', async (e) => {
@@ -927,7 +997,7 @@ document.addEventListener('click', async (e) => {
     return render();
   }
   const act = el.dataset.act;
-  if (act === 'sendall' || act === 'glow') return;
+  if (act === 'sendall' || act === 'glow' || act === 'share-rec') return;
   if (act.startsWith('tab:')) {
     state.tab = act.slice(4);
     window.scrollTo(0, 0);
@@ -935,6 +1005,14 @@ document.addEventListener('click', async (e) => {
   }
   if (act.startsWith('open:')) {
     const id = act.slice(5);
+    if (state.session?.meta.id !== id && (await cloud.isRemote(id))) {
+      toast('Downloading from your account…');
+      try {
+        await cloud.download(id);
+      } catch (err) {
+        return toast(err.message);
+      }
+    }
     const s = state.session?.meta.id === id ? state.session : await store.loadSession(id);
     if (!s) return;
     state.view = { session: s, analysis: analyze(s.analysisInput(), state.params) };
@@ -958,6 +1036,13 @@ document.addEventListener('change', (e) => {
   if (e.target.dataset?.act === 'glow') {
     window.jumpTheme?.setGlow(e.target.checked);
     toast(e.target.checked ? 'Background glow on' : 'Background glow off');
+  }
+  if (e.target.dataset?.act === 'share-rec') {
+    const on = e.target.checked;
+    cloud.setShare(on).then(
+      () => toast(on ? 'Sharing your recordings: thank you!' : 'Your recordings are no longer shared'),
+      (err) => toast(err.message),
+    );
   }
   if (e.target.dataset?.act === 'sendall') {
     state.sendAll = e.target.checked;
@@ -1004,12 +1089,41 @@ setInterval(() => {
   if (recording()) store.saveSession(state.session).catch(() => {});
 }, 5000);
 
+// ---------- cloud backup ----------
+cloud.events.addEventListener('change', () => {
+  const el = $('#account');
+  if (el && state.tab === 'band' && !onStyleGuide()) el.outerHTML = accountCardHTML();
+});
+// New data from the account (sessions, profile, badges): reload what the screens show.
+cloud.events.addEventListener('data', async () => {
+  Object.assign(profile, loadProfile());
+  try {
+    badges.unlocked = JSON.parse(localStorage.getItem('badges') || '{}') || {};
+    for (const m of await store.listSessions()) noteBests(m.summary, m.endedAt || m.startedAt, false);
+  } catch {}
+  if (state.tab === 'history') render(true);
+  else if (state.tab === 'profile') render(!document.activeElement?.matches?.('input'));
+});
+
 // ---------- boot ----------
 initInstall(() => render());
 (async function boot() {
+  if (await leaveGithubPages()) return;
+  const signin = new URLSearchParams(location.search).get('signin'); // back from Google
+  if (signin) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    skipWelcome();
+    state.tab = 'band';
+  }
   render();
+  if (signin) toast(signin === 'ok' ? 'Signed in. Sharing your recordings is on: turn it off here any time.' : "Sign-in didn't finish. Try again.");
+  cloud.init();
   try {
     const list = await store.listSessions();
+    if (list.some((m) => !m.demo) || cloud.acct.me) {
+      skipWelcome(); // already uses Jump: open straight to the app
+      if (document.body.classList.contains('is-welcome')) render();
+    }
     for (const m of list) noteBests(m.summary, m.endedAt || m.startedAt, false);
     const active = list.find((m) => m.status === 'active');
     if (active) {
