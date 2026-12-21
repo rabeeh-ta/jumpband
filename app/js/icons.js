@@ -59,12 +59,24 @@ const FIG = {
   crisscross: { arms: 'M32 26.5L41 35.5M32 26.5L23 35.5', legs: 'M32 39.5L29.5 50.5M32 39.5L34.5 50.5', rope: 'M41 35.5C52 66 12 66 23 35.5', air: true, cross: true },
   shuffle: { legs: 'M32 39.5L28.5 51M32 39.5L38.5 47.5l2.5 3', rope: OVER },
   boxer: { legs: 'M32 39.5L30 51M32 39.5L37 48.5', rope: UNDER, air: true },
+  // coming soon (placeholders until their sprites land); bell has no front-view pose of its own: it uses bounce
+  doublebounce: { legs: 'M32 39.5L29 45l1 6M32 39.5L35 45l-1 6', rope: OVER },
+  scissors: { legs: 'M32 39.5L28.5 51M32 39.5L37 45.5l1.5 5.5', rope: UNDER, air: true },
+  heeltoe: { legs: 'M32 39.5L30 51.5M32 39.5L40 49.5l3-2.5', rope: OVER },
+  singleleg: { legs: 'M32 39.5L30.5 51.5M32 39.5L35.5 47.5l3.5-4', rope: UNDER, air: true },
+  mummy: { legs: 'M32 39.5L30 51.5M32 39.5L42.5 46', rope: OVER },
+  twist: { legs: 'M32 39.5L28.5 50l4 1M32 39.5L35 49.5l4 1', rope: UNDER, air: true },
+  crossfeet: { legs: 'M30.5 40L34.5 50.5M33.5 40L29.5 50.5', rope: UNDER, air: true },
+  sideswing: { arms: 'M32 26.5L26 35M32 26.5L27.5 36.5', legs: 'M32 39.5L29.5 51.5M32 39.5L34.5 51.5', rope: 'M26.5 35.5C8 27 7 55 27 36.5' },
+  triple: { legs: 'M32 39.5L26.5 44l3.5 5M32 39.5L37.5 44l-3.5 5', rope: UNDER, rope2: 'M22 35.5C10 74 54 74 42 35.5', air: true },
 };
 
 export const SKILL_COLOR = {
   bounce: COLORS.jump, double: COLORS.rest, mixed: COLORS.rest, alternate: COLORS.move, highknees: COLORS.progress,
   walk: COLORS.move, rest: COLORS.rest, skier: COLORS.jump, jacks: COLORS.progress, crisscross: COLORS.move, shuffle: COLORS.jump,
   boxer: COLORS.rest, hero: COLORS.accent,
+  bell: COLORS.move, crossfeet: COLORS.rest, scissors: COLORS.progress, twist: COLORS.move, doublebounce: COLORS.jump,
+  mummy: COLORS.move, heeltoe: COLORS.progress, singleleg: COLORS.jump, triple: COLORS.rest, sideswing: COLORS.rest,
 };
 
 // Skills that share a sprite (none at the moment: mixed.png ships as its own file).
