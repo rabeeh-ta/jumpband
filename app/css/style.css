@@ -2534,3 +2534,39 @@ input[type='range']::-moz-range-thumb {
   display: block;
   margin: var(--s-3) 0 0 calc(var(--s-2) * -1);
 }
+/* ---------- Settings → Band: diagnostics folded under "Technical details" ---------- */
+.tech {
+  margin-top: var(--s-2);
+}
+.tech summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 44px;
+  color: var(--muted);
+  font: 600 var(--t-label) / 1.3 var(--font);
+  cursor: pointer;
+  list-style: none;
+}
+.tech summary::-webkit-details-marker {
+  display: none;
+}
+.tech summary::after {
+  content: '';
+  width: 0.45em;
+  height: 0.45em;
+  margin-top: -0.2em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.2s;
+}
+.tech[open] summary::after {
+  margin-top: 0.2em;
+  transform: rotate(225deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tech summary::after {
+    transition: none;
+  }
+}

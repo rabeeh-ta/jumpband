@@ -108,7 +108,7 @@ const sec = (id, title, line, body, cls = '') =>
 function howHTML() {
   const steps = [
     ['Strap it on', 'Outside of the ankle, snug.', 'jump'],
-    ['Switch on and skip', 'The band records about 55 minutes by itself. No phone needed.', 'rest'],
+    ['Switch on and skip', 'The band counts on its own. No phone needed.', 'rest'],
     ['Connect and press play', 'Skipped before connecting? The app can add that too.', 'move'],
   ];
   return sec('w-how', 'How it works', '', `<ol class="w-steps">${steps
@@ -164,16 +164,14 @@ function numbersHTML() {
 
 function bandHTML() {
   const specs = [
-    ['Board', 'M5Stack AtomS3R'],
-    ['Inside', 'ESP32-S3 and a BMI270 motion sensor'],
-    ['Power', 'A small USB-C power bank'],
-    ['Code', 'Open source'],
+    ['Wear it', 'Outside of the ankle, snug'],
+    ['Works', 'On its own: connect any time'],
+    ['Phone', 'Chrome on Android'],
   ];
   return sec('w-band', 'The band', 'A tiny motion sensor on an ankle strap.', `<div class="w-bandcard w-reveal">
     <div class="w-ankle"><img src="${HERO}" width="452" height="760" ${LAZY}></div>
     <div class="w-bandbody">
       <dl class="w-specs">${specs.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-      <a class="pill dark small w-build" href="${REPO}" target="_blank" rel="noopener"><span>Build your own</span>${I.out}</a>
     </div>
   </div>`);
 }

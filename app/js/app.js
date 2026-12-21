@@ -407,8 +407,8 @@ function coachSituation(a, s) {
     return {
       key: 'idle', pose: 'strap', cta: 'Connect band', act: 'connect', icon: 'bluetooth', msgs: [
         { id: 'strap', tag: 'Wearing tip', text: 'Strap the band on the <b>outside of your ankle</b>.', sub: 'Snug, so it can’t bounce. Then switch it on.' },
-        { id: 'power', tag: 'Power', text: 'The band has no battery.', sub: 'A small <b>USB-C</b> power bank in a sock or pocket runs it.' },
-        { id: 'memory', tag: 'Memory', text: 'The band remembers about <b>55 min</b>.', sub: 'Connect any time: every jump since power-on counts.' },
+        { id: 'same', tag: 'Wearing tip', text: 'Wear it the <b>same way round</b> every time.', sub: 'Same ankle, same side, so your counts stay consistent.' },
+        { id: 'anytime', tag: 'Connect any time', text: 'The band <b>keeps counting</b> on its own.', sub: 'Connect whenever you like: it catches up on every jump.' },
       ],
     };
   if (band === 'connecting')
@@ -1136,13 +1136,15 @@ async function historyView() {
   ${rows.length ? `<div class="hist-list">${rows.join('')}</div>` : `<div class="card empty-state">${skillArt('rest', 'art')}<div><p><b>No sessions yet</b><span class="muted">Connect the band and tap start. Every session is saved here.</span></p><button class="pill dark small" data-tab="today">Go to Today</button></div></div>`}`;
 }
 
-function bandStatsHTML() {
+function bandStatsHTML(tech = false) {
   const b = state.band, info = b?.info;
   const s = state.session;
   const lag = state.latestSeq !== null && s && recording() ? (state.latestSeq - s.resumeSeq()) / (info?.hz || 200) : null;
   const rows = [
     ['Status', b ? `${state.bandState}${state.bandDetail ? ` (${state.bandDetail})` : ''}` : 'not connected'],
     ['Name', b?.name || '—'],
+  ];
+  const techRows = [
     ['Firmware', info?.fw || '—'],
     ['Sample rate', info ? `${info.hz} Hz · ±${info.acc} g · ±${info.gyr} dps` : '—'],
     ['Band memory', info ? `${one(info.cap / info.hz / 60)} min rolling` : '—'],
@@ -1152,7 +1154,7 @@ function bandStatsHTML() {
     ['Missing in session', s ? `${num(s.missingCount())} samples` : '—'],
     ['Reconnects', b ? b.stats.reconnects : '—'],
   ];
-  return rows.map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('');
+  return (tech ? techRows : rows).map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('');
 }
 
 function bandButtonsHTML() {
@@ -1209,15 +1211,15 @@ function bandView() {
   return `<div class="page-head"><h1>Settings</h1><p class="muted">${bluetoothSupported() ? 'Your account, band, look and data.' : 'This browser has no Bluetooth. Use Chrome on Android.'}</p></div>
   ${accountCardHTML('settings')}
   <div class="card"><div class="card-head"><h3>Band</h3><span>${connected ? 'Live data from the band' : 'Connect over Bluetooth'}</span></div>
-    <div class="btn-grid" id="bandbtns">${bandButtonsHTML()}</div><div id="bandstats">${bandStatsHTML()}</div></div>
+    <div class="btn-grid" id="bandbtns">${bandButtonsHTML()}</div><div id="bandstats">${bandStatsHTML()}</div>
+    <details class="tech"><summary>Technical details</summary><div id="bandtech">${bandStatsHTML(true)}</div></details></div>
   <div class="card"><div class="card-head"><h3>Appearance</h3><span>Auto follows your phone’s light / dark setting</span></div>${appearanceHTML()}</div>
   <div class="card"><h3>Data</h3>
     <label class="toggle"><input type="checkbox" role="switch" data-act="sendall" ${state.sendAll ? 'checked' : ''}><span>Send every sample, even when still (more data, slower catch-up)</span></label>
   </div>
   <div class="card guide"><h3>Wearing tips</h3><ul>
     <li>Outside of the ankle, the same way round every time, strapped snug so it can’t bounce.</li>
-    <li>The band has no battery: a small USB-C power bank in a sock or pocket works.</li>
-    <li>If Chrome sleeps or you walk away, the band keeps ~55 min in memory and catches up.</li>
+    <li>If Chrome sleeps or you walk away, the band keeps counting and catches up when you’re back.</li>
   </ul></div>`;
 }
 
@@ -1535,6 +1537,8 @@ setInterval(() => {
   if (state.tab === 'band' && !onStyleGuide()) {
     const el = $('#bandstats');
     if (el) el.innerHTML = bandStatsHTML();
+    const tech = $('#bandtech');
+    if (tech && tech.closest('details')?.open) tech.innerHTML = bandStatsHTML(true);
     const btns = $('#bandbtns'), html = bandButtonsHTML();
     if (btns && btns.dataset.html !== html) {
       btns.innerHTML = html;

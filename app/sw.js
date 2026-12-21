@@ -1,7 +1,7 @@
 // Jump service worker: network-first with cache fallback, so the app opens offline at the gym.
 // Fresh files are used whenever the network answers; the cached shell is the fallback.
 
-const CACHE = 'jump-shell-v34';
+const CACHE = 'jump-shell-v35';
 const SHELL = [
   './',
   'index.html',
