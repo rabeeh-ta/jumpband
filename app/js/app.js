@@ -653,27 +653,237 @@ function markersCard(s) {
   return `<div class="card"><div class="card-head"><h3>Sync marks</h3><span>for lining up video</span></div>${m.length ? m.map((x) => `<div class="mono">${mmss((x.index || 0) / s.meta.hz)} into session · ${new Date(x.wallMs).toLocaleTimeString()} (${x.source})</div>`).join('') : '<p class="muted empty">No marks. Tap the flag during a session to mark a moment.</p>'}</div>`;
 }
 
+// ---------- skills ----------
+// The Skills tab lists these by status, in this order: tracked (counted and named), beta (counted, the name
+// is a first guess), soon (not told apart yet: filmed sets teach the band), hard (one ankle can't see it).
+// `how` and `cues` say how to do the skill, `sees` what the ankle band picks up (docs/jump-rope-skills.md).
+// Only the keys in SKILLS (analysis.js) are ever detected; the rest are labels until they are trained.
+const SKILL_STATUS = {
+  tracked: { tag: 'tracked', color: COLORS.progress, group: 'Tracked', sub: 'Counted and named in your sessions' },
+  beta: { tag: 'beta', color: COLORS.move, group: 'Beta', sub: 'Counted, still learning to name them' },
+  soon: { tag: 'coming soon', group: 'Coming soon', sub: 'Filmed sets will teach the band these' },
+  hard: { tag: 'needs arm sensor', group: 'Needs an arm sensor', sub: 'One ankle band can’t see your arms' },
+};
+const skillTag = (status) => {
+  const s = SKILL_STATUS[status];
+  return `<span class="tag${s.color ? '' : ' soft'}"${s.color ? ` style="background:${s.color}"` : ''}>${s.tag}</span>`;
+};
+
 const SKILL_CARDS = [
-  { key: 'bounce', name: 'Basic bounce', status: 'tracked', how: 'Both feet together, small hops, one rope pass per jump.' },
-  { key: 'double', name: 'Double unders', status: 'tracked', how: 'One higher jump while the rope passes twice. Spotted by longer airtime than your singles.' },
-  { key: 'mixed', name: 'Singles + double unders', status: 'tracked', how: 'The “one, one, one, DOUBLE” rhythm. Each jump is checked against the beat.' },
-  { key: 'alternate', name: 'Alternate step', status: 'beta', how: 'Jogging step / skip step: feet take turns. The band foot lands every 2nd rope pass, so each landing counts 2.' },
-  { key: 'highknees', name: 'High knees', status: 'beta', how: 'Alternating with the knee driven up — a big leg swing before each landing.' },
-  { key: 'boxer', name: 'Boxer skip', status: 'learning', how: 'Weight shifts side to side with a tiny double bounce. Needs your videos to learn.' },
-  { key: 'shuffle', name: 'Shuffle', status: 'learning', how: 'Names vary — we’ll confirm which shuffle you do on the first video.' },
-  { key: 'skier', name: 'Skier', status: 'learning', how: 'Feet together, hopping side to side.' },
-  { key: 'jacks', name: 'Jumping jacks', status: 'learning', how: 'Feet apart, feet together (side straddle).' },
-  { key: 'crisscross', name: 'Criss-cross', status: 'hard', how: 'Arms cross, feet do a basic bounce — one ankle sensor can’t see the arms.' },
+  {
+    key: 'bounce', name: 'Basic bounce', status: 'tracked',
+    how: 'Both feet together, small hops, one rope pass per jump.',
+    cues: ['Land softly on the balls of your feet: beginners land about twice as hard.', 'Stay low: about 2 cm off the floor is plenty.'],
+    sees: 'A light moment in the air, then a landing spike, on every rope turn. Each landing is 1 jump, and the time in the air gives your jump height.',
+  },
+  {
+    key: 'double', name: 'Double unders', status: 'tracked',
+    how: 'One higher jump while the rope passes twice.',
+    cues: ['Jump higher than a single: toes about 15–25 cm up.', 'Turn the rope faster for that jump, so it passes twice.', 'Land on both feet together.'],
+    sees: 'The rope keeps a steady beat. A landing about 1.5 beats after the last one, and much harder than your usual, is a double under: 1 jump, 2 rope turns.',
+  },
+  {
+    key: 'mixed', name: 'Singles + double unders', status: 'tracked',
+    how: 'The “one, one, one, DOUBLE” rhythm: singles with double unders mixed in.',
+    cues: ['Keep the rope’s beat steady: only the jump gets higher.', 'Land the double on both feet, then go straight back to singles.'],
+    sees: 'Each landing is checked against the set’s beat: on time is a single, late and hard is a double under. A set with some doubles shows as mixed, mostly doubles as double unders.',
+  },
+  {
+    key: 'alternate', name: 'Alternate step', status: 'beta',
+    how: 'Jogging step: feet take turns, one foot per rope turn.',
+    cues: ['Lift the free foot just 2–3 cm.', 'Each foot takes more load than in a bounce: build up slowly.'],
+    sees: 'The band only feels its own foot, which lands every second rope turn, so each landing counts 2. The foot stays up longer than in walking, which keeps walks out.',
+  },
+  {
+    key: 'highknees', name: 'High knees', status: 'beta',
+    how: 'An alternate step with the knee driven up before each landing.',
+    cues: ['Land on one foot and drive the other knee up, then switch.', 'It’s a harder alternate step: start slow.'],
+    sees: 'Not told apart yet: high knees count like an alternate step, 2 jumps per landing of the band foot. The big knee swing should give it away once it’s filmed.',
+  },
+  // Coming soon: two-foot skills, then one foot at a time, then advanced (docs/jump-rope-skills.md, section 6).
+  // `film` is what to record for the skill, when it differs from the usual 30–60 s sets.
+  {
+    key: 'skier', name: 'Skier', status: 'soon',
+    how: 'Feet together, hopping side to side.',
+    cues: ['Keep your feet together.', 'Hop over an imaginary line, one hop per rope turn.'],
+    sees: 'The same flight and landing as a bounce, plus a sideways push that switches direction every turn. For now it counts as a basic bounce.',
+  },
+  {
+    key: 'bell', name: 'Bell', status: 'soon',
+    how: 'Feet together, hopping forward and back over an imaginary line, like a bell swinging.',
+    cues: ['Keep your feet together.', 'Hop about 30 cm forward, then back, one hop per rope turn.'],
+    sees: 'Forward and back pushes at the ankle that flip every turn, with no change in foot angle. One ankle should see that once it’s filmed. For now it counts as a basic bounce.',
+    film: 'do 3 sets of 30 s, one at a comfortable pace and one fast.',
+  },
+  {
+    key: 'jacks', name: 'Jumping jacks', status: 'soon',
+    how: 'Feet apart, feet together (side straddle).',
+    cues: ['Feet apart on one turn, together on the next.', 'Keep the hops small and on the beat.'],
+    sees: 'Like a bounce, but the band leg tilts out and back every turn. Skier moves the ankle sideways too, so it needs filmed sets to tell them apart. For now it counts as a basic bounce.',
+  },
+  {
+    key: 'crossfeet', name: 'Cross feet', status: 'soon',
+    how: 'Like jumping jacks, but the feet cross instead of closing. Switch which foot is in front.',
+    cues: ['Feet apart, then crossed at the shins, feet close together.', 'Switch which foot crosses in front.'],
+    sees: 'Side to side like jumping jacks, with the band foot in front on one cross and behind on the next. It needs filmed sets to tell it from jacks.',
+    film: 'do 3 sets of 30 s, and say which foot crosses in front first.',
+  },
+  {
+    key: 'scissors', name: 'Scissors', status: 'soon',
+    how: 'Land with one foot forward and one back, then switch them on the next jump.',
+    cues: ['Front foot lands flat, back foot on its toes.', 'Switch feet on every jump.'],
+    sees: 'A landing every turn, with the shin tilting one way, then the other, as the front and back foot swap. One ankle should see that once it’s filmed.',
+    film: 'do 3 sets of 30 s, one comfortable and one fast, switching feet every jump.',
+  },
+  {
+    key: 'twist', name: 'Twist', status: 'soon',
+    how: 'Feet together, hips turn so your toes point left, then right, on each jump.',
+    cues: ['Turn your hips and feet; your chest keeps facing forward.', 'Toes swing between 10 and 2 o’clock.'],
+    sees: 'The shin twists around its long axis on every jump, about 120° side to side in a full twist. No other skill does that, so one ankle should see it clearly once it’s filmed.',
+    film: 'do 3 sets of 30 s: one left, right (full twist), one left, front, right, front (half twist).',
+  },
+  {
+    key: 'doublebounce', name: 'Double bounce', status: 'soon',
+    how: 'Two small hops for each slow rope pass: one over the rope, one while it’s overhead.',
+    cues: ['Turn the rope slowly: one pass for every two hops.', 'Make the second hop a small, soft rebound.'],
+    sees: 'Two landings for every slow rope turn: a jump, then a smaller rebound. Until it learns that big, small pattern, it may read as a fast bounce and count each turn twice.',
+    film: 'do 3 sets of 30 s with a slow rope. Saying the name keeps it from being labelled a basic bounce.',
+  },
+  {
+    key: 'boxer', name: 'Boxer skip', status: 'soon',
+    how: 'Weight shifts side to side with a tiny double bounce.',
+    cues: ['Put your weight on one foot: the other just taps.', 'Switch every turn, or every few turns.', 'Stay low and relaxed: it’s a step for long sets.'],
+    sees: 'Landings come every turn, hard on the loaded foot and soft on the tap. One ankle can see that heavy, light pattern, but it needs filmed sets to learn it.',
+  },
+  {
+    key: 'shuffle', name: 'Shuffle', status: 'soon',
+    how: 'Alternating hops with the free foot pushed forward. Names vary: your first video shows which shuffle you do.',
+    cues: ['Hop on one foot and push the other foot forward.', 'Keep your weight back and let your hips twist.'],
+    sees: 'Like an alternate step, plus a forward kick at the ankle every second turn. It needs filmed sets to tell it from alternate steps and high knees.',
+  },
+  {
+    key: 'mummy', name: 'Mummy kicks', status: 'soon',
+    how: 'Feet take turns kicking straight out in front, legs stiff and low, like a movie mummy.',
+    cues: ['Kick with a straight leg, foot at shin height, toes up.', 'Switch legs every rope turn.'],
+    sees: 'The band foot lands every second turn and swings forward, leg straight, on the turns between. That’s close to the shuffle and heel-toe taps, so it needs filmed sets to learn.',
+    film: 'do 3 sets of 30 s, one comfortable and one fast, starting once on each foot.',
+  },
+  {
+    key: 'heeltoe', name: 'Heel-toe taps', status: 'soon',
+    how: 'Hop on one foot while the other taps its heel in front, then its toe behind. Then switch feet.',
+    cues: ['The tapping foot carries no weight: touch and go.', 'Heel in front, toe behind, then switch feet.'],
+    sees: 'Strong hops and light taps take turns while the foot reaches forward or back. That’s close to scissors and mummy kicks, so it needs filmed sets to learn.',
+    film: 'do 3 sets of 30 s, starting once on each foot. Say so if you only tap heels.',
+  },
+  {
+    key: 'singleleg', name: 'Single-leg hops', status: 'soon',
+    how: 'Hop on one foot with the other lifted behind you. Switch legs halfway.',
+    cues: ['Bend the free knee so the foot stays behind you.', 'Hard on the calves: keep the sets short.'],
+    sees: 'On the band leg: a landing every turn, with longer ground contact than a two-foot bounce. On the other leg the band just hangs, which looks like rest.',
+    film: 'do 2 sets of 30 s on the band leg and 2 on the other leg, and say which leg each time.',
+  },
+  {
+    key: 'triple', name: 'Triple unders', status: 'soon', level: 'advanced',
+    how: 'Three rope passes in one big jump. Advanced: get double unders steady first.',
+    cues: ['Jump about three times as high as a single.', 'Hands close to your hips, wrists turning fast, knees tucked a little.'],
+    sees: 'The longest time in the air of any skill, but a big double under comes close, and the band can’t count rope passes. For now a triple under may count as a double under.',
+    film: 'do 3 sets of as many as you can; singles between them are fine. Say “miss” when the rope catches.',
+  },
+  {
+    key: 'crisscross', name: 'Criss-cross', status: 'hard',
+    how: 'Arms cross in front as the rope comes over; the feet do a basic bounce.',
+    cues: ['Cross your forearms as the rope comes down, uncross on the next turn.', 'Keep your feet in a basic bounce.'],
+    sees: 'Your feet do a basic bounce, and the band only feels your feet. Crosses count as basic bounces: telling them apart would need a sensor on your wrist.',
+  },
+  {
+    key: 'sideswing', name: 'Side swing', status: 'hard',
+    how: 'Swing the rope beside you instead of jumping it, for active rest. The band can’t see your arms.',
+    cues: ['Hold both handles together and swing the rope beside you.', 'Keep your feet down, or bounce lightly to the beat.'],
+    sees: 'The rope never passes under your feet, and the band only feels your feet. With no time in the air, a side swing stays out of your jump count, but the band can’t tell it was a side swing.',
+    film: 'do 3 sets of 30 s with your feet still, plus 1 set of side swing, then jump, so the band learns it isn’t a jump.',
+  },
 ];
 
 function skillsView() {
   const a = state.analysis;
-  return `<div class="page-head"><h1>Skills</h1><p class="muted">What the band can recognise now, and what it learns next from your filmed sessions.</p></div>
-  <div class="skills">${SKILL_CARDS.map((c) => {
+  const card = (c) => {
     const st = a?.skills[c.key];
-    const badge = { tracked: ['tracked', COLORS.progress], beta: ['beta', COLORS.move], learning: ['learning', ''], hard: ['needs arm sensor', ''] }[c.status];
-    return `<div class="skill-card" data-status="${c.status}">${skillArt(c.key, 'skill-art')}<div class="skill-body"><div class="skill-top"><div class="skill-name">${c.name}</div><span class="tag${badge[1] ? '' : ' soft'}"${badge[1] ? ` style="background:${badge[1]}"` : ''}>${badge[0]}</span></div>${st ? `<div class="skill-count"><b>${st.jumps}</b> jumps · ${st.sets} sets</div>` : ''}<p>${c.how}</p></div></div>`;
-  }).join('')}</div>`;
+    return `<button class="skill-card" data-status="${c.status}" data-act="skill:${c.key}" aria-haspopup="dialog" aria-label="${c.name}, ${SKILL_STATUS[c.status].tag}${c.level ? `, ${c.level}` : ''}" aria-describedby="how-${c.key}">${skillArt(c.key, 'skill-art')}<span class="skill-body"><span class="skill-top"><span class="skill-name">${c.name}</span>${skillTag(c.status)}${c.level ? `<span class="tag soft">${c.level}</span>` : ''}</span>${st ? `<span class="skill-count"><b>${num(st.jumps)}</b> jumps · ${st.sets} set${st.sets === 1 ? '' : 's'}</span>` : ''}<span class="skill-how" id="how-${c.key}">${c.how}</span></span><span class="skill-go">${ICON.chevron}</span></button>`;
+  };
+  const groups = Object.keys(SKILL_STATUS).map((k) => [k, SKILL_CARDS.filter((c) => c.status === k)]).filter(([, cs]) => cs.length);
+  return `<div class="page-head"><h1>Skills</h1><p class="muted">What the band can recognise now, and what it learns next from your filmed sessions. Tap a skill for tips.</p></div>
+  ${groups.map(([k, cs]) => `<section class="skill-group" aria-labelledby="group-${k}"><div class="skill-group-head"><h2 id="group-${k}">${SKILL_STATUS[k].group}</h2><span>${SKILL_STATUS[k].sub}</span></div>
+  <div class="skills">${cs.map(card).join('')}</div></section>`).join('')}`;
+}
+
+// Your numbers for one skill: the session on Today (live, or the one just finished), plus all saved sessions
+// where the summaries hold it (only double unders do: no per-skill storage is kept for the rest).
+function skillNumbersHTML(key) {
+  const a = state.analysis, s = state.session;
+  if (!a || !s) return '<p class="muted">No session on Today yet. Your numbers for this skill show here once you jump it.</p>';
+  const st = a.skills[key];
+  const label = `${recording() ? 'This session' : 'Last session'} · ${when(s.meta.startedAt)}`;
+  const du = a.bouts.reduce((n, b) => n + (b.skill === key ? b.doubles : 0), 0);
+  const tile = (v, unit) => `<div><b>${v}</b><small>${unit}</small></div>`;
+  const body = st
+    ? `<div class="skill-stats">${tile(num(st.jumps), 'jumps')}${tile(st.sets, st.sets === 1 ? 'set' : 'sets')}${tile(mmss(st.timeS), 'jumping')}${du ? tile(num(du), du === 1 ? 'double under' : 'double unders') : ''}</div>`
+    : `<p class="muted">${key === 'double' ? 'No sets of mostly double unders yet.' : 'None in this session yet.'}</p>`;
+  // Double unders also turn up inside mixed sets: say how many in all.
+  const allDu = a.totals.doubleUnders;
+  const inAll = key === 'double' && allDu && allDu !== du ? `<div class="kv"><span>In all sets this session</span><b>${duText(allDu)}</b></div>` : '';
+  return `<p class="skill-when">${label}</p>${body}${inAll}${key === 'double' || key === 'mixed' ? '<div class="kv" data-alltime><span>All saved sessions</span><b>…</b></div>' : ''}`;
+}
+const duText = (n) => `${num(n)} double under${n === 1 ? '' : 's'}`;
+
+// How skills get trained here: a filmed set lined up with the band's data by 3 stomps (see README).
+function skillTrainHTML(c) {
+  const me = cloud.acct.me;
+  const send = me?.share
+    ? 'Sharing is on, so the recording reaches training.'
+    : me
+      ? 'Then turn on sharing in Settings, or download the session from History and send it with the video.'
+      : 'Then sign in with sharing on, or download the session from History and send it with the video.';
+  return `<section class="skill-train"><h4>Help train it</h4><p>The band learns new skills from filmed sessions, lined up with its own data.</p>
+    <ol><li>Film from the side, whole body and rope in shot.</li>
+    <li>Start a session, then stomp 3 times with the band foot, 2 s apart. That lines the video up with the band.</li>
+    <li>Say “${c.name}” out loud, then ${c.film || 'skip it for 30–60 s. Rest, and repeat 2–3 times.'}</li></ol>
+    <p class="muted">${send}</p></section>`;
+}
+
+// Tapping a skill card opens its details in a sheet like the share sheet. It lives on <body>, outside #view,
+// so the live re-render never rebuilds or closes it.
+function openSkill(key) {
+  const c = SKILL_CARDS.find((x) => x.key === key);
+  if (!c || document.querySelector('dialog.skill-sheet')) return;
+  const counted = c.status === 'tracked' || c.status === 'beta';
+  const dlg = document.createElement('dialog');
+  dlg.className = 'share-sheet skill-sheet';
+  dlg.setAttribute('aria-labelledby', 'skillSheetName');
+  dlg.innerHTML = `<div class="sheet-body">
+    <div class="skill-hero" data-status="${c.status}">${skillArt(c.key, 'skill-art')}<button class="round" data-close aria-label="Close">${ICON.close}</button></div>
+    <div class="skill-title"><h3 id="skillSheetName">${c.name}</h3>${skillTag(c.status)}${c.level ? `<span class="tag soft">${c.level}</span>` : ''}</div>
+    <section><h4>How to do it</h4><p>${c.how}</p>${c.cues?.length ? `<ul class="skill-cues">${c.cues.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}</section>
+    <section><h4>What the band sees</h4><p>${c.sees}</p></section>
+    ${counted ? `<section><h4>Your numbers</h4>${skillNumbersHTML(c.key)}</section>` : ''}
+    ${c.status === 'beta' || c.status === 'soon' || c.film ? skillTrainHTML(c) : ''}
+  </div>`;
+  document.body.append(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg || e.target.closest('[data-close]')) dlg.close();
+  });
+  dlg.showModal();
+  dlg.scrollTop = 0;
+  const all = dlg.querySelector('[data-alltime] b');
+  if (all) {
+    store.listSessions().then(
+      (list) => {
+        const n = list.reduce((sum, m) => sum + (m.summary?.doubleUnders || 0), 0);
+        all.textContent = duText(n);
+      },
+      () => all.closest('.kv').remove(),
+    );
+  }
 }
 
 async function historyView() {
@@ -790,7 +1000,7 @@ function componentsView() {
     ${cap('Icon round · default · pressed · disabled · loading · selected')}<div class="cg-wrap"><button class="round" aria-label="Flag">${ICON.flag}</button><button class="round is-pressed" aria-label="Download">${ICON.download}</button><button class="round" disabled aria-label="Share">${ICON.share}</button><button class="round is-loading" aria-label="Loading">${ICON.share}</button><button class="round is-selected" aria-label="Selected">${ICON.flag}</button></div>
     ${cap('Centre button · idle · recording')}<div class="cg-wrap cg-fabs"><button class="fab" aria-label="Start">${ICON.plus}</button><button class="fab rec" aria-label="Finish">${ICON.stop}</button></div>`)}
   ${sec('Chips & tags', `${cap('Status chips')}<div class="cg-wrap"><span class="chip">finished</span><span class="chip ready">ready</span><span class="chip jump" ${phase()}>152/min</span><span class="chip move" ${phase()}>moving</span><span class="chip rest" ${phase()}>resting</span><span class="chip warn" ${phase()}>catching up later</span><span class="chip live" ${phase()}>Live · 4:12</span></div>
-    ${cap('Tags')}<div class="cg-wrap"><span class="tag" style="background:${COLORS.progress}">tracked</span><span class="tag" style="background:${COLORS.move}">beta</span><span class="tag soft">learning</span><span class="tag soft">demo</span><span class="tag" style="background:${COLORS.rest}">recording</span></div>`)}
+    ${cap('Tags')}<div class="cg-wrap">${['tracked', 'beta', 'soon', 'hard'].map(skillTag).join('')}<span class="tag soft">demo</span><span class="tag" style="background:${COLORS.rest}">recording</span></div>`)}
   ${sec('Cards', `<div class="card"><div class="card-head"><h3>Soft card</h3><span>Caption under the title</span></div><p class="muted">Charts and lists sit on soft surface cards.</p></div>
     <div class="coach"><div class="eyebrow">Jump coach · accent card</div><p>Set 3: <b>124</b> jumps at <b>152</b>/min. That set was <span class="neg">-8%</span> vs your average speed.</p><button class="pill dark small">Finish</button><div class="coach-art">${skillArt('hero', 'coach-sprite')}</div></div>
     <div class="card"><div class="card-head"><h3>List card</h3><span>Key-value rows</span></div>${[['Status', 'connected'], ['Sample rate', '200 Hz · ±16 g · ±2000 dps'], ['Band memory', '54.6 min rolling']].map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`)}
@@ -989,6 +1199,7 @@ document.addEventListener('click', async (e) => {
     window.scrollTo(0, 0);
     return render();
   }
+  if (act.startsWith('skill:')) return openSkill(act.slice(6));
   if (act.startsWith('open:')) {
     const id = act.slice(5);
     if (state.session?.meta.id !== id && (await cloud.isRemote(id))) {
