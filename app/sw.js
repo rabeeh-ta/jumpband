@@ -1,7 +1,7 @@
 // Jump service worker: network-first with cache fallback, so the app opens offline at the gym.
 // Fresh files are used whenever the network answers; the cached shell is the fallback.
 
-const CACHE = 'jump-shell-v33';
+const CACHE = 'jump-shell-v34';
 const SHELL = [
   './',
   'index.html',
@@ -39,6 +39,12 @@ const SHELL = [
   'assets/skills/rest.png',
   'assets/skills/hero.png',
   'assets/skills/mixed.png',
+  'assets/coach/strap.png',
+  'assets/coach/phone.png',
+  'assets/coach/ready.png',
+  'assets/coach/jump.png',
+  'assets/coach/rest.png',
+  'assets/coach/win.png',
   // medal art: optional (the app falls back to icons); a missing file is skipped at install
   'assets/badges/century.png',
   'assets/badges/unbroken50.png',
