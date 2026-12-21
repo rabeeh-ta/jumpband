@@ -452,8 +452,9 @@ function coachSituation(a, s) {
       ].filter(Boolean),
     };
   }
-  // Saved: the session, then how it compares with the one before, a badge, and the weight tip if missing.
-  const prev = earlier(s)[0]?.summary;
+  // Saved: the session, then how it compares with the last session that had jumps (a session spent
+  // resting or with the band off is no yardstick), a badge, and the weight tip if missing.
+  const prev = earlier(s).find((m) => m.summary.jumps > 0)?.summary;
   const diff = prev ? t.jumps - (prev.jumps || 0) : 0;
   const won = BADGES.find((x) => badges.unlocked[x.id] >= s.meta.startedAt);
   return {
@@ -462,7 +463,7 @@ function coachSituation(a, s) {
         id: 'sum', tag: 'Saved', text: `<b>${num(t.jumps)}</b> jumps in <b>${sets}</b> ${plural(sets, 'set')}.`,
         sub: `Best pace <b>${bestPace}</b>/min${t.doubleUnders ? ` · <b>${num(t.doubleUnders)}</b> ${plural(t.doubleUnders, 'double under')}` : ''}.`,
       },
-      prev && {
+      prev && t.jumps > 0 && {
         id: 'prev', tag: 'Vs last time',
         text: diff > 0 ? `<b>${num(diff)}</b> more jumps than last time.` : diff < 0 ? `<b>${num(-diff)}</b> fewer jumps than last time.` : 'As many jumps as last time.',
         sub: `Jump time <b>${mmss(t.jumpTimeS)}</b>, last time <b>${mmss(prev.jumpTimeS || 0)}</b>.`,
