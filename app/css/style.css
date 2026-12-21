@@ -2206,7 +2206,3 @@ input[type='range']::-moz-range-thumb {
   display: block;
   margin: var(--s-3) 0 0 calc(var(--s-2) * -1);
 }
-.moved .pill {
-  margin-top: var(--s-4);
-  text-decoration: none;
-}

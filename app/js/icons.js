@@ -30,6 +30,11 @@ export const ICON = {
   fire: svg('<path d="M12 21c4 0 7-2.7 7-6.5 0-4-3-6-4-9.5-2 2-2 4-3 5-1-1-1.5-2-1.5-3.5C7 9 5 11.5 5 14.5 5 18.3 8 21 12 21z"/>'),
   rope: svg('<path d="M5.7 14V9a3.15 3.15 0 0 1 6.3 0v6a3.15 3.15 0 0 0 6.3 0v-5"/><rect x="3.6" y="14" width="4.2" height="7.5" rx="2.1"/><rect x="16.2" y="2.5" width="4.2" height="7.5" rx="2.1"/>'),
   wave: svg('<path d="M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/>'),
+  // Session numbers: each icon says what its number measures.
+  gauge: svg('<path d="M4.6 17.5a8.5 8.5 0 1 1 14.8 0"/><path d="M12 13.5l4.2-4.2"/><circle cx="12" cy="13.5" r="1.3" fill="currentColor" stroke="none"/>'), // speed: a speedometer
+  streak: svg('<path d="M3 15.5Q6 5.5 9 15.5Q12 5.5 15 15.5Q18 5.5 21 15.5"/><path d="M2.5 19.5h19"/>'), // longest streak: jumps one after another
+  double: svg('<path d="M4.6 9.2a3.1 3.1 0 0 1 6.2 0c0 2.7-6.2 4.9-6.2 7.8h6.2"/><path d="M14.2 11.2l5.4 5.4M19.6 11.2l-5.4 5.4"/>'), // double unders: 2×, as on the welcome screen
+  impact: svg('<path d="M12 2.5L14 7.2l4.7-1.9-1.9 4.7 4.7 2-4.7 2 1.9 4.7-4.7-1.9-2 4.7-2-4.7-4.7 1.9 1.9-4.7-4.7-2 4.7-2-1.9-4.7 4.7 1.9z"/>'), // landing force: an impact burst (an arrow onto a line looked like Download)
   gear: svg('<path d="M9.87 5.12L10.15 2.89H13.85L14.13 5.12L15.36 5.63L17.14 4.25L19.75 6.86L18.37 8.64L18.88 9.87L21.11 10.15V13.85L18.88 14.13L18.37 15.36L19.75 17.14L17.14 19.75L15.36 18.37L14.13 18.88L13.85 21.11H10.15L9.87 18.88L8.64 18.37L6.86 19.75L4.25 17.14L5.63 15.36L5.12 14.13L2.89 13.85V10.15L5.12 9.87L5.63 8.64L4.25 6.86L6.86 4.25L8.64 5.63Z"/><circle cx="12" cy="12" r="3"/>'),
   sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M21.5 12h-2M4.5 12h-2M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4M18.7 18.7l-1.4-1.4M6.7 6.7L5.3 5.3"/>'),
   moon: svg('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'),

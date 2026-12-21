@@ -60,5 +60,5 @@ An ankle-worn jump rope tracker: firmware in `src/`, the phone web app in `app/`
 ## Deploy
 
 Put `CRAFTIT_URL`, `CRAFTIT_PROJECT` and `CRAFTIT_TOKEN` in `.env.deploy` (never committed), then
-`make deploy`. GitHub Pages still serves the repo: the app there forwards to the CraftIt address
-when the browser has no sessions saved under GitHub Pages, and shows a "moved" notice otherwise.
+`make deploy GOARCH=arm64` (the CraftIt server is ARM). GitHub Pages is turned off: CraftIt is the
+only address.

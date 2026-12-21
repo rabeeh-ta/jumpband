@@ -1115,3 +1115,20 @@ body.welcome-arrive:not(.is-welcome) .nav {
     transition: none !important;
   }
 }
+
+/* ---------- account step ---------- */
+.w-fine {
+  max-width: 34ch;
+  justify-self: center;
+  margin-top: var(--s-1);
+  color: var(--muted);
+  font-size: var(--t-caption);
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+.w-cta .w-fine {
+  color: inherit;
+  opacity: 0.8;
+}

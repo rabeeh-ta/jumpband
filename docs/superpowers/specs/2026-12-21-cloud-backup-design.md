@@ -87,10 +87,9 @@ their phone.
   not used; `frontend.go` embeds `app/` instead of `web/dist`.
 - `frontend.go`'s rule that caches `assets/` as immutable for a year doesn't fit this app (its asset
   names aren't hashed): serve everything with `no-cache` (the service worker already caches offline).
-- GitHub Pages: the app, opened on `*.github.io`, forwards to the new address only when that browser
-  has no sessions saved under GitHub Pages. A browser with sessions there keeps the old app working,
-  with a "Jump has moved" card linking to the new address, so nobody loses their History. Sessions are
-  not moved between the two addresses.
+- GitHub Pages: turned off (owner's decision, after a first release forwarded it). No redirect; the old
+  address is gone, and sessions saved in a browser under it are no longer reachable. Link previews
+  (Open Graph tags) moved into `app/index.html`.
 - `app/sw.js`: never intercept `/api/` or `/auth/` requests (it currently caches every same-origin GET,
   network-first, which would serve stale account data offline). Bump the cache version.
 - Local development: `DEV_FAKE_USER=<email>` signs in a fake user without Google, as the
@@ -200,4 +199,3 @@ Account                                     you@gmail.com  (avatar)
 
 - Ask the CraftIt server admin to turn on backups.
 - Set `OWNER_EMAILS` in the project's Variables tab.
-- Approve the GitHub Pages forward going live once the CraftIt app is tested.

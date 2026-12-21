@@ -1,6 +1,6 @@
 // Optional cloud backup. Signing in with Google (the server's /auth/google) saves every finished
 // session in full, the profile and the badges to the account, and brings them back on another phone.
-// Signed out, or where there is no server (GitHub Pages, a plain static server), nothing here sends
+// Signed out, or where there is no server (a plain static server in development), nothing here sends
 // anything. The phone's copy is the working copy: sync runs in the background, never holds up
 // recording or finishing a session, and whatever fails is retried later.
 
@@ -125,7 +125,7 @@ async function refresh() {
       setMe(me.signedIn ? me : null);
     } catch (e) {
       if (e instanceof HttpError && (e.status === 404 || e.status === 200)) {
-        acct.available = false; // no backup server at this address (GitHub Pages, a static server)
+        acct.available = false; // no backup server at this address (a plain static server)
         acct.me = null;
       } else if (!(e instanceof HttpError)) acct.offline = true; // offline: keep showing the account we knew
       emit('change'); // a server error (5xx) changes nothing: try again later

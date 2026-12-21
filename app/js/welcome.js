@@ -1,11 +1,15 @@
-// Welcome screen (the landing page): what a visitor sees before the band is connected.
-// First screen: big art, the name, one line, Connect band, Install app. Below it the page scrolls
+// Welcome screen (the landing page): what a first-time visitor sees. Two steps on the first screen:
+// 1. account: Sign in with Google, or continue without an account (skipped where there is no server,
+//    or when already signed in); 2. connect: Connect band, Install app, or look around first.
+// First screen: big art, the name, one line, the step's buttons. Below it the page scrolls
 // into short sections (how it works, what it tracks, badges and sharing, tested numbers, the band,
 // a last call to action). app.js decides when it shows (shouldShowWelcome), renders welcomeView()
 // into #view with body.is-welcome, and calls leaveWelcome() when the band connects so the page
 // "turns into" the app. Styles: css/welcome.css (scoped under .welcome). Flat colours only.
 
 const SKIP_KEY = 'welcomeSkipped'; // localStorage: the welcome has been seen (looked around, or a band connected)
+const STEP_KEY = 'onboardStep'; // localStorage: 'connect' once the account step is done (signed in or skipped)
+const GOOGLE_G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2A11.9 11.9 0 0 1 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3a12 12 0 0 1-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
 const HERO = 'assets/site/welcome-hero.png'; // 452×760, transparent: mid-jump, rope overhead, band on the ankle
 const REPO = 'https://github.com/rabeeh-ta/jumpband';
 const LAZY = 'loading="lazy" decoding="async" alt="" draggable="false"';
@@ -77,6 +81,16 @@ function connectHTML({ bluetooth, connecting }) {
   return connecting
     ? `<button class="pill dark w-connect" data-act="connect" disabled aria-busy="true"><span class="w-spin" aria-hidden="true"></span><span>Connecting…</span></button>`
     : `<button class="pill dark w-connect" data-act="connect">${I.bluetooth}<span>Connect band</span></button>`;
+}
+// The first screen's buttons for the current step (and the same at the foot of the page).
+function stepHTML(o, top) {
+  if (o.step === 'account') {
+    return `<button class="pill dark w-connect" data-act="signin"><span class="g-logo">${GOOGLE_G}</span><span>Sign in with Google</span></button>
+      <button class="pill soft w-install" data-act="onboard-local">Continue without an account</button>
+      <p class="w-fine">Signing in backs up your sessions and shares your recordings, without your name or email, to improve jump detection. Turn sharing off any time in Settings.</p>`;
+  }
+  const who = o.signedIn ? `<p class="w-fine">Signed in${o.email ? ` as ${o.email.replace(/[&<>"']/g, '')}` : ''}. Your sessions back up by themselves.</p>` : '';
+  return `${connectHTML(o)}${installHTML(o)}${top ? '<button class="w-skip" data-act="welcome-skip">Look around first</button>' : ''}${top ? who : ''}`;
 }
 function installHTML({ installable, installed, ios }) {
   if (installed) return '';
@@ -168,8 +182,8 @@ function finalHTML(o) {
   return `<section class="w-sec w-final" aria-labelledby="w-final-h">
     <div class="w-cta w-reveal">
       <h2 id="w-final-h">Ready to skip?</h2>
-      <div class="w-cta-actions">${connectHTML(o)}${installHTML(o)}</div>
-      ${o.bluetooth ? '<p class="w-cta-note">Needs Chrome on Android (or a computer) for Bluetooth</p>' : ''}
+      <div class="w-cta-actions">${stepHTML(o, false)}</div>
+      ${o.bluetooth && o.step !== 'account' ? '<p class="w-cta-note">Needs Chrome on Android (or a computer) for Bluetooth</p>' : ''}
       <div class="w-cta-art" aria-hidden="true"><img src="assets/skills/hero.png" width="512" height="512" ${LAZY}></div>
     </div>
     <footer class="w-footer"><span>Jump</span><span aria-hidden="true">·</span><a href="${REPO}" target="_blank" rel="noopener">open source on GitHub</a></footer>
@@ -183,9 +197,10 @@ function finalHTML(o) {
  *   installable the browser offered an install prompt (canInstall())
  *   installed   running as the installed app (isInstalled()): no install buttons
  *   ios         iPhone / iPad (isIOS()): no prompt there, so a tiny "Add to Home Screen" hint instead
+ * and step: 'account' (sign in, or continue without) or 'connect'; signedIn, email: shown on 'connect'.
  */
-export function welcomeView({ bluetooth = true, connecting = false, installable = false, installed = false, ios = false } = {}) {
-  const o = { bluetooth, connecting, installable, installed, ios };
+export function welcomeView({ bluetooth = true, connecting = false, installable = false, installed = false, ios = false, step = 'connect', signedIn = false, email = '' } = {}) {
+  const o = { bluetooth, connecting, installable, installed, ios, step, signedIn, email };
   return `<div class="welcome">
 <section class="w-top" aria-labelledby="wTitle">
   <div class="w-art" aria-hidden="true">${artHTML()}</div>
@@ -193,7 +208,7 @@ export function welcomeView({ bluetooth = true, connecting = false, installable 
     <h1 class="w-title" id="wTitle">${LOGO}<span>Jump</span></h1>
     <p class="w-line">Strap the band on your ankle, switch it on, and skip.</p>
     <ul class="w-chips" aria-label="Features"><li class="w-jump">Every jump</li><li class="w-du">Double unders</li><li class="w-off">Works offline</li></ul>
-    <div class="w-actions">${connectHTML(o)}${installHTML(o)}<button class="w-skip" data-act="welcome-skip">Look around first</button></div>
+    <div class="w-actions">${stepHTML(o, true)}</div>
   </div>
   <button class="w-more" type="button" aria-label="See how it works" onclick="document.getElementById('w-how').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })">${I.down}</button>
 </section>
@@ -256,6 +271,23 @@ const skipped = () => {
     return false;
   }
 };
+
+/** True once the welcome is done (looked around, or a band connected): the app opens straight to its screens. */
+export const welcomeDone = skipped;
+
+/** The welcome's current step: 'account' until signed in or "Continue without an account", then 'connect'. */
+export function onboardStep() {
+  try {
+    return localStorage.getItem(STEP_KEY) === 'connect' ? 'connect' : 'account';
+  } catch {
+    return 'account';
+  }
+}
+export function finishAccountStep() {
+  try {
+    localStorage.setItem(STEP_KEY, 'connect');
+  } catch {}
+}
 
 /** "Look around first", a band connected, or there is already something to look at: no welcome again. */
 export function skipWelcome() {

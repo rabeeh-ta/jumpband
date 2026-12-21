@@ -4,7 +4,7 @@
 
 Signing in with Google is optional: it backs up sessions, profile and badges, and shares recordings to
 improve jump detection (switch that off in Settings). The server is a small Go app on CraftIt (`main.go`,
-`api.go`, `export.go`); see `AGENTS.md`. The old GitHub Pages address forwards there.
+`api.go`, `export.go`); see `AGENTS.md`. The app is no longer on GitHub Pages.
 
 An M5Stack AtomS3R strapped to one ankle records motion at 200 Hz. A phone web app connects to it over
 Bluetooth and counts jumps, speed (jumps/min), jump height, double unders and sets. It also splits the

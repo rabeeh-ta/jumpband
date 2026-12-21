@@ -6,7 +6,7 @@ import * as cloud from './cloud.js';
 import { ringSVG, speedSVG, rhythmSVG, perMinuteSVG, sparkSVG, miniRingSVG, COLORS } from './charts.js';
 import { ICON, skillArt } from './icons.js';
 import { renderShareCard } from './sharecard.js';
-import { welcomeView, initInstall, canInstall, isInstalled, isIOS, promptInstall, shouldShowWelcome, skipWelcome, leaveWelcome } from './welcome.js';
+import { welcomeView, initInstall, canInstall, isInstalled, isIOS, promptInstall, shouldShowWelcome, skipWelcome, leaveWelcome, welcomeDone, onboardStep, finishAccountStep } from './welcome.js';
 
 const $ = (s) => document.querySelector(s);
 const GOAL_S = 30 * 60;
@@ -430,8 +430,8 @@ function liveChip(a) {
 // `art` is an optional medal illustration (transparent PNG); while it is missing the icon circle shows.
 const BADGES = [
   { id: 'century', name: 'Century', desc: '100 jumps in one session', icon: 'fire', color: COLORS.progress, goal: 100, key: 'jumps', art: 'assets/badges/century.png' },
-  { id: 'unbroken50', name: 'Unbroken 50', desc: '50 jumps in a row', icon: 'bolt', color: COLORS.jump, goal: 50, key: 'streak', art: 'assets/badges/unbroken50.png' },
-  { id: 'double', name: 'Double trouble', desc: 'Your first double under', icon: 'sparkle', color: COLORS.rest, goal: 1, key: 'du', art: 'assets/badges/double.png' },
+  { id: 'unbroken50', name: 'Unbroken 50', desc: '50 jumps in a row', icon: 'streak', color: COLORS.jump, goal: 50, key: 'streak', art: 'assets/badges/unbroken50.png' },
+  { id: 'double', name: 'Double trouble', desc: 'Your first double under', icon: 'double', color: COLORS.rest, goal: 1, key: 'du', art: 'assets/badges/double.png' },
 ];
 // Art that failed to load once renders as the icon straight away on later renders (no empty flash).
 const medalMissing = new Set();
@@ -515,7 +515,7 @@ function kcalFor(t) {
   return (met * profile.weightKg * t.jumpTimeS) / 3600;
 }
 
-// Header, lifetime numbers and badges: everything on the profile that is not the form.
+// Header, then lifetime numbers and badges: everything on the profile that is not the form or the account.
 async function profileLiveHTML() {
   const list = (await store.listSessions()).filter((m) => !m.demo);
   const liveId = recording() ? state.session.meta.id : null;
@@ -526,10 +526,12 @@ async function profileLiveHTML() {
   const name = profile.name;
   const avatar = name ? esc([...name][0].toLocaleUpperCase()) : ICON.person;
   const stat = (v, label) => `<div><b>${num(v)}</b><small>${label}</small></div>`;
-  return `<div class="page-head prof-head"><span class="avatar" aria-hidden="true">${avatar}</span>
-      <div class="prof-id"><h1>${name ? esc(name) : 'Your profile'}</h1><p class="muted">${n ? `${num(n)} session${n === 1 ? '' : 's'} · ${num(jumps)} jumps` : 'No sessions yet'}</p></div></div>
-    <div class="card lifetime">${stat(jumps, 'Total jumps')}${stat(badges.best.jumps, 'Best session')}${stat(badges.best.streak, 'Longest streak')}</div>
-    ${badgesCard()}`;
+  return {
+    head: `<div class="page-head prof-head"><span class="avatar" aria-hidden="true">${avatar}</span>
+      <div class="prof-id"><h1>${name ? esc(name) : 'Your profile'}</h1><p class="muted">${n ? `${num(n)} session${n === 1 ? '' : 's'} · ${num(jumps)} jumps` : 'No sessions yet'}</p></div></div>`,
+    body: `<div class="card lifetime">${stat(jumps, 'Total jumps')}${stat(badges.best.jumps, 'Best session')}${stat(badges.best.streak, 'Longest streak')}</div>
+    ${badgesCard()}`,
+  };
 }
 
 function aboutCardHTML() {
@@ -620,11 +622,11 @@ function dashboard(s, a, readOnly) {
   <div class="rows">
     ${row(ICON.timer, COLORS.jump, 'Jump time', (t?.jumpTimeS || 0) / JUMP_GOAL_S, t ? mmss(t.jumpTimeS) : '0:00', `of ${mmss(JUMP_GOAL_S)}`)}
     ${row(ICON.fire, COLORS.progress, 'Calories', (kcal || 0) / 150, kcal === null ? '–' : num(kcal), 'kcal', kcal === null ? 'add weight in Profile' : 'estimate')}
-    ${row(ICON.bolt, COLORS.rest, 'Speed', (t?.avgJpm || 0) / 200, t ? Math.round(t.avgJpm) : 0, '/min', `best ${t ? Math.round(t.bestJpm10s) : 0}`)}
-    ${row(ICON.rope, COLORS.progress, 'Longest streak', (t?.longestStreak || 0) / 300, t ? num(t.longestStreak) : 0, 'jumps')}
+    ${row(ICON.gauge, COLORS.rest, 'Speed', (t?.avgJpm || 0) / 200, t ? Math.round(t.avgJpm) : 0, '/min', `best ${t ? Math.round(t.bestJpm10s) : 0}`)}
+    ${row(ICON.streak, COLORS.progress, 'Longest streak', (t?.longestStreak || 0) / 300, t ? num(t.longestStreak) : 0, 'jumps')}
     ${row(ICON.up, COLORS.move, 'Jump height', (t?.avgHeightCm || 0) / 15, t ? one(t.avgHeightCm) : '0.0', 'cm', `max ${t ? one(t.maxHeightCm) : '0.0'} cm`)}
-    ${row(ICON.sparkle, COLORS.rest, 'Double unders', (t?.doubleUnders || 0) / 100, t ? t.doubleUnders : 0, 'jumps')}
-    ${row(ICON.wave, COLORS.jump, 'Landing force', (t?.avgImpactG || 0) / 10, t ? one(t.avgImpactG) : '0.0', 'g', 'average')}
+    ${row(ICON.double, COLORS.rest, 'Double unders', (t?.doubleUnders || 0) / 100, t ? t.doubleUnders : 0, 'jumps')}
+    ${row(ICON.impact, COLORS.jump, 'Landing force', (t?.avgImpactG || 0) / 10, t ? one(t.avgImpactG) : '0.0', 'g', 'average')}
   </div>
 
   <div class="card"><div class="card-head"><h3>Speed</h3><span>jumps / min over the session</span></div>
@@ -720,7 +722,7 @@ function bandButtonsHTML() {
 }
 
 // ---------- account (optional cloud backup) ----------
-// Lives in Settings, above Data. Hidden where there is no backup server (GitHub Pages, a static server).
+// First on Settings, and on Profile. Hidden where there is no backup server (a plain static server).
 const GOOGLE_G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2A11.9 11.9 0 0 1 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3a12 12 0 0 1-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
 function backupStatus() {
   const a = cloud.acct;
@@ -748,35 +750,14 @@ function accountCardHTML() {
     <button class="sheet-link acct-delete" data-act="cloud-delete">Delete my account copy</button></div>`;
 }
 
-// ---------- moved off GitHub Pages ----------
-// The app now lives on its own server (sign-in and backup need one). A browser with no sessions under the
-// old GitHub Pages address just goes there; one with sessions keeps working here, with a notice.
-const HOME = 'https://jumpband.craftit.here/';
-const movedHTML = () => `<div class="card moved"><div class="card-head"><h3>Jump has moved</h3><span>${HOME.replace(/^https:\/\/|\/$/g, '')}</span></div>
-  <p class="muted">Open Jump at its new address to sign in and back up new sessions. The sessions on this phone stay here: come back to this page to see them.</p>
-  <a class="pill dark small" href="${HOME}">Open the new Jump</a></div>`;
-async function leaveGithubPages() {
-  if (!location.hostname.endsWith('github.io')) return false;
-  let mine = [];
-  try {
-    mine = (await store.listSessions()).filter((m) => !m.demo);
-  } catch {}
-  if (!mine.length) {
-    location.replace(HOME + location.search + location.hash);
-    return true;
-  }
-  state.moved = true;
-  return false;
-}
-
 // The "band" tab is Settings: band, appearance, data, wearing tips.
 function bandView() {
   const connected = state.band && state.bandState !== 'idle' && state.bandState !== 'disconnected';
   return `<div class="page-head"><h1>Settings</h1><p class="muted">${bluetoothSupported() ? 'Connect over Bluetooth. Keep this page open while you train.' : 'This browser has no Bluetooth. Use Chrome on Android.'}</p></div>
+  ${accountCardHTML()}
   <div class="card"><div class="card-head"><h3>Band</h3><span>${connected ? 'Live data from the band' : 'Connect over Bluetooth'}</span></div>
     <div class="btn-grid" id="bandbtns">${bandButtonsHTML()}</div><div id="bandstats">${bandStatsHTML()}</div></div>
   <div class="card"><div class="card-head"><h3>Appearance</h3><span>Auto follows your phone’s light / dark setting</span></div>${appearanceHTML()}</div>
-  ${accountCardHTML()}
   <div class="card"><h3>Data</h3>
     <label class="toggle"><input type="checkbox" role="switch" data-act="sendall" ${state.sendAll ? 'checked' : ''}><span>Send every sample, even when still (more data, slower catch-up)</span></label>
   </div>
@@ -813,7 +794,7 @@ function componentsView() {
   ${sec('Cards', `<div class="card"><div class="card-head"><h3>Soft card</h3><span>Caption under the title</span></div><p class="muted">Charts and lists sit on soft surface cards.</p></div>
     <div class="coach"><div class="eyebrow">Jump coach · accent card</div><p>Set 3: <b>124</b> jumps at <b>152</b>/min. That set was <span class="neg">-8%</span> vs your average speed.</p><button class="pill dark small">Finish</button><div class="coach-art">${skillArt('hero', 'coach-sprite')}</div></div>
     <div class="card"><div class="card-head"><h3>List card</h3><span>Key-value rows</span></div>${[['Status', 'connected'], ['Sample rate', '200 Hz · ±16 g · ±2000 dps'], ['Band memory', '54.6 min rolling']].map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`)}
-  ${sec('Rows', `${cap('Metric rows')}<div class="rows">${row(ICON.timer, COLORS.jump, 'Jump time', 0.62, '9:18', 'of 15:00')}${row(ICON.bolt, COLORS.accent, 'Speed', 0.74, 148, '/min', 'best 171')}${row(ICON.up, COLORS.move, 'Jump height', 0.3, '4.6', 'cm', 'max 14.2 cm')}</div>
+  ${sec('Rows', `${cap('Metric rows')}<div class="rows">${row(ICON.timer, COLORS.jump, 'Jump time', 0.62, '9:18', 'of 15:00')}${row(ICON.gauge, COLORS.accent, 'Speed', 0.74, 148, '/min', 'best 171')}${row(ICON.up, COLORS.move, 'Jump height', 0.3, '4.6', 'cm', 'max 14.2 cm')}</div>
     ${cap('Set rows')}<div class="card"><div class="sets">${[['double', 'Set 4 · Double unders', '12:40 · 0:25 · 118/min · 14.2 cm', 48], ['bounce', 'Set 3 · Basic bounce', '8:02 · 1:15 · 152/min · 4.1 cm', 186]].map(([k, b, sm, v]) => `<div class="set">${skillArt(k, 'set-art')}<div class="set-main"><b>${b}</b><small>${sm}</small></div><div class="set-val">${v}<small>jumps</small></div></div>`).join('')}</div></div>
     ${cap('History row')}<div class="hist-list"><button class="hist"><span class="hist-date" style="background:${COLORS.jump}"><b>19</b><small>Dec</small></span><div class="hist-main"><div class="hist-top"><b>Saturday 17:05</b><span class="tag soft">demo</span></div><small>26:00 · <b>1,482</b> jumps · 141/min · 52 DU</small></div><span class="hist-go">${ICON.chevron}</span></button></div>`)}
   ${sec('Inputs', `<div class="card">${cap('Segmented control')}<div class="seg"><button class="on">Auto</button><button>Light</button><button>Dark</button></div>
@@ -859,7 +840,9 @@ async function render(force = false) {
   const welcome = !onStyleGuide() && shouldShowWelcome({ bandState: state.bandState });
   document.body.classList.toggle('is-welcome', welcome);
   if (welcome) {
-    const html = welcomeView({ bluetooth: bluetoothSupported(), connecting: state.bandState === 'connecting', installable: canInstall(), installed: isInstalled(), ios: isIOS() });
+    // Step 1 is the account where there is a backup server and nobody is signed in yet; then the band.
+    const step = cloud.acct.available !== false && !cloud.acct.me && onboardStep() === 'account' ? 'account' : 'connect';
+    const html = welcomeView({ bluetooth: bluetoothSupported(), connecting: state.bandState === 'connecting', installable: canInstall(), installed: isInstalled(), ios: isIOS(), step, signedIn: !!cloud.acct.me, email: cloud.acct.me?.email });
     if (shownTab !== 'welcome' || v.dataset.welcome !== html) { // same page: leave it (and its animations) alone
       v.innerHTML = html;
       v.dataset.welcome = html;
@@ -880,21 +863,23 @@ async function render(force = false) {
     clearTimeout(slow);
     v.innerHTML = html;
   } else if (state.tab === 'profile') {
-    // Already on the profile: refresh the numbers and badges only, so the form keeps focus and what is typed.
-    const live = $('#profileLive');
-    if (live && !entering && !force) {
-      const html = await profileLiveHTML();
-      if (state.tab === 'profile' && live.isConnected) live.innerHTML = html;
+    // Already on the profile: refresh the header, numbers and badges only, so the form keeps focus and what is typed.
+    const head = $('#profileHead'), live = $('#profileLive');
+    if (live && head && !entering && !force) {
+      const parts = await profileLiveHTML();
+      if (state.tab === 'profile' && live.isConnected) {
+        head.innerHTML = parts.head;
+        live.innerHTML = parts.body;
+      }
       return;
     }
     const slow = setTimeout(() => state.tab === 'profile' && (v.innerHTML = `<div class="page-head"><h1>Profile</h1><p class="muted">Loading…</p></div>${skeletonRows(2)}`), 150);
-    const html = await profileLiveHTML();
+    const parts = await profileLiveHTML();
     clearTimeout(slow);
     if (state.tab !== 'profile') return; // left while loading
-    v.innerHTML = `<div id="profileLive">${html}</div>${aboutCardHTML()}`;
+    v.innerHTML = `<div id="profileHead">${parts.head}</div>${accountCardHTML()}<div id="profileLive">${parts.body}</div>${aboutCardHTML()}`;
   } else if (state.tab === 'skills') v.innerHTML = skillsView();
   else if (state.tab === 'band') v.innerHTML = bandView();
-  if (state.moved && key !== 'components' && !v.querySelector('.moved')) v.insertAdjacentHTML('afterbegin', movedHTML());
   ringRunsShown = +($('#view .ring')?.dataset.runs || 0);
   animateHero(entering);
   // Soft entrance only when the screen changes, not on the live 1 s refresh.
@@ -949,6 +934,7 @@ window.addEventListener('hashchange', () => {
 const actions = {
   connect: () => connectBand(),
   install: async () => { if ((await promptInstall()) === 'accepted') toast('Jump is on your home screen'); },
+  'onboard-local': () => { finishAccountStep(); render(); },
   'welcome-skip': async () => { skipWelcome(); await leaveWelcome($('#view')); state.tab = 'today'; window.scrollTo(0, 0); render(); },
   disconnect: () => { localStorage.removeItem('bandAuto'); state.band?.disconnect(); state.band = null; state.bandState = 'idle'; render(); },
   mark: () => markSync(),
@@ -1091,8 +1077,9 @@ setInterval(() => {
 
 // ---------- cloud backup ----------
 cloud.events.addEventListener('change', () => {
-  const el = $('#account');
-  if (el && state.tab === 'band' && !onStyleGuide()) el.outerHTML = accountCardHTML();
+  const el = $('#account'); // on Settings and Profile
+  if (el && !onStyleGuide()) el.outerHTML = accountCardHTML();
+  if (document.body.classList.contains('is-welcome')) render(); // the welcome's step depends on the account
 });
 // New data from the account (sessions, profile, badges): reload what the screens show.
 cloud.events.addEventListener('data', async () => {
@@ -1108,19 +1095,22 @@ cloud.events.addEventListener('data', async () => {
 // ---------- boot ----------
 initInstall(() => render());
 (async function boot() {
-  if (await leaveGithubPages()) return;
+  const returning = !!cloud.acct.me; // signed in before this launch (not just now, from the welcome)
   const signin = new URLSearchParams(location.search).get('signin'); // back from Google
+  const onboarding = !welcomeDone(); // signed in from the welcome's first step, not from Settings
   if (signin) {
     history.replaceState(null, '', location.pathname + location.hash);
-    skipWelcome();
-    state.tab = 'band';
+    if (onboarding) {
+      if (signin === 'ok') finishAccountStep(); // on to step 2: the band
+    } else state.tab = 'band';
   }
   render();
-  if (signin) toast(signin === 'ok' ? 'Signed in. Sharing your recordings is on: turn it off here any time.' : "Sign-in didn't finish. Try again.");
+  if (signin === 'ok') toast(onboarding ? 'Signed in. Now connect your band.' : 'Signed in. Sharing your recordings is on: turn it off here any time.');
+  else if (signin) toast("Sign-in didn't finish. Try again.");
   cloud.init();
   try {
     const list = await store.listSessions();
-    if (list.some((m) => !m.demo) || cloud.acct.me) {
+    if (list.some((m) => !m.demo) || returning) {
       skipWelcome(); // already uses Jump: open straight to the app
       if (document.body.classList.contains('is-welcome')) render();
     }
