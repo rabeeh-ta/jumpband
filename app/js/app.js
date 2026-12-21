@@ -5,12 +5,17 @@ import * as store from './store.js';
 import * as cloud from './cloud.js';
 import { ringSVG, speedSVG, rhythmSVG, perMinuteSVG, sparkSVG, miniRingSVG, COLORS } from './charts.js';
 import { ICON, skillArt } from './icons.js';
-import { renderShareCard } from './sharecard.js';
+// Namespace import, like whatsnew.js below: an older cached sharecard.js has only renderShareCard.
+import * as sharecard from './sharecard.js';
+// A namespace import: a first open after an update can pair this file with an older cached whatsnew.js,
+// and a named import it lacks would stop the whole app from loading.
+import * as news from './whatsnew.js';
 import { welcomeView, initInstall, canInstall, isInstalled, isIOS, promptInstall, shouldShowWelcome, skipWelcome, leaveWelcome, welcomeDone, onboardStep, finishAccountStep } from './welcome.js';
 
 const $ = (s) => document.querySelector(s);
-const GOAL_S = 30 * 60;
-const JUMP_GOAL_S = 15 * 60;
+// The ring's full circle follows the session: its length rounded up to the next 5 minutes (at least 5).
+// People start and stop by hand, so there is no fixed goal to fill.
+const ringGoal = (durationS) => Math.max(300, Math.ceil((durationS || 0) / 300) * 300);
 
 const state = {
   band: null,
@@ -52,6 +57,12 @@ const num = (x) => Math.round(x).toLocaleString();
 const one = (x) => (Math.round(x * 10) / 10).toFixed(1);
 const when = (ms) =>
   new Date(ms).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+// For file names: the session's start in local time, 2026-12-22-18-29.
+const pad2 = (n) => String(n).padStart(2, '0');
+const fileStamp = (ms) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}-${pad2(d.getHours())}-${pad2(d.getMinutes())}`;
+};
 // Text the user typed (their name) goes into HTML only through this.
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
@@ -242,6 +253,7 @@ async function finishSession(msg) {
   state.analysis = analyze(s.analysisInput(), state.params);
   state.analyzedVersion = s.version;
   s.meta.summary = summarize(state.analysis);
+  noteBests(s.meta.summary, s.meta.endedAt, bandLinked()); // the last second before Stop counts toward bests too
   await store.saveSession(s, true);
   await loadPastSessions();
   cloud.sync();
@@ -275,7 +287,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- export ----------
 async function exportSession(s, share) {
-  const stamp = new Date(s.meta.startedAt).toISOString().slice(0, 16).replace(/[:T]/g, '-');
+  const stamp = fileStamp(s.meta.startedAt);
   const meta = { ...s.meta, exportedAt: Date.now(), format: 'jumpband-v1', columns: 'see CSV header', params: state.params };
   const csv = new File([s.toCSV()], `jump-${stamp}.csv`, { type: 'text/csv' });
   const json = new File([JSON.stringify(meta, null, 2)], `jump-${stamp}.json`, { type: 'application/json' });
@@ -299,45 +311,79 @@ function downloadFile(f) {
 }
 
 // ---------- share card ----------
-// Draws the session as an image, shows it in a sheet, then hands it to the phone's share menu.
+// Draws the session as a carousel of images (sharecard.js), shows them in a sheet, then hands them all to
+// the phone's share menu in one go: Instagram on Android turns several images into one carousel post.
 let sharing = false;
+// What the bests slide compares with: earlier sessions that had jumps (a start-and-stop with none is no
+// yardstick), and the badges this session unlocked (noteBests dates a badge inside the session that earned
+// it, or at its end).
+function shareHistory(s) {
+  const end = (s.meta.endedAt || Date.now()) + 5000;
+  return {
+    earlier: earlier(s).filter((m) => m.summary.jumps > 0).map((m) => m.summary),
+    badges: BADGES.filter((x) => badges.unlocked[x.id] >= s.meta.startedAt && badges.unlocked[x.id] <= end).map(({ name, desc, art }) => ({ name, desc, art })),
+  };
+}
 async function openShare(s, a) {
   if (!s) return toast('No session to share yet');
   if (sharing) return;
   sharing = true;
   try {
     a = a || analyze(s.analysisInput(), state.params);
-    const blob = await renderShareCard({ session: s, analysis: a, goalS: GOAL_S });
-    if (!blob) return toast('Could not draw the share image');
-    const stamp = new Date(s.meta.startedAt).toISOString().slice(0, 16).replace(/[:T]/g, '-');
-    const file = new File([blob], `jump-${stamp}.png`, { type: 'image/png' });
+    const opts = { session: s, analysis: a, goalS: ringGoal(a.totals.durationS), history: shareHistory(s) };
+    // An older cached sharecard.js has only the single card.
+    const blobs = sharecard.renderShareSlides ? await sharecard.renderShareSlides(opts) : [await sharecard.renderShareCard(opts)].filter(Boolean);
+    if (!blobs.length) return toast('Could not draw the share image');
+    const n = blobs.length, many = n > 1;
+    const stamp = fileStamp(s.meta.startedAt);
+    const files = blobs.map((b, k) => new File([b], `jump-${stamp}${many ? `-${k + 1}` : ''}.png`, { type: 'image/png' }));
     const t = a.totals;
     const text = `${num(t.jumps)} jumps · ${mmss(t.jumpTimeS)} of jumping${t.doubleUnders ? ` · ${num(t.doubleUnders)} double unders` : ''}. Tracked with JumpBand.`;
-    const url = URL.createObjectURL(blob);
+    const urls = blobs.map((b) => URL.createObjectURL(b));
+    const label = (k) => blobs[k].label || (k ? `Image ${k + 1}` : 'Session card');
+    const alt = (k) => `${many ? `${k + 1} of ${n}: ` : ''}${label(k)}${k ? '' : `, ${num(t.jumps)} jumps`}`;
     const dlg = document.createElement('dialog');
     dlg.className = 'share-sheet';
     dlg.innerHTML = `<div class="sheet-body">
       <div class="sheet-head"><h3>Share your session</h3><button class="round" data-close aria-label="Close">${ICON.close}</button></div>
-      <img class="share-preview" src="${url}" alt="Session card: ${num(t.jumps)} jumps">
-      <div class="btn-grid"><button class="pill dark" data-share>${ICON.share}<span>Share image</span></button><button class="pill soft" data-save>${ICON.download}<span>Save image</span></button></div>
+      <div class="share-carousel" tabindex="0" role="group" aria-roledescription="carousel" aria-label="Share images${many ? `, ${n}: swipe to see them all` : ''}">${urls.map((u, k) => `<img class="share-preview" src="${u}" alt="${esc(alt(k))}" draggable="false">`).join('')}</div>
+      ${many ? `<div class="share-dots">${blobs.map((_, k) => `<button data-slide="${k}" aria-label="Show ${esc(label(k))}"${k ? '' : ' aria-current="true"'}></button>`).join('')}</div>` : ''}
+      <div class="btn-grid"><button class="pill dark" data-share>${ICON.share}<span>${many ? `Share ${n} images` : 'Share image'}</span></button><button class="pill soft" data-save>${ICON.download}<span>${many ? 'Save all' : 'Save image'}</span></button></div>
       <button class="sheet-link" data-data>Send the raw data instead (CSV + JSON)</button></div>`;
     document.body.append(dlg);
-    dlg.addEventListener('close', () => { URL.revokeObjectURL(url); dlg.remove(); });
+    const strip = dlg.querySelector('.share-carousel');
+    const imgs = [...strip.children];
+    const step = () => (many ? imgs[1].offsetLeft - imgs[0].offsetLeft : 1) || 1;
+    const current = () => Math.min(n - 1, Math.max(0, Math.round(strip.scrollLeft / step())));
+    const dots = [...dlg.querySelectorAll('.share-dots button')];
+    strip.addEventListener('scroll', () => {
+      const k = current();
+      dots.forEach((d, j) => (j === k ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')));
+    }, { passive: true });
+    const saveAll = () => files.forEach((f, k) => setTimeout(() => downloadFile(f), k * 350)); // spaced: Chrome drops a burst
+    dlg.addEventListener('close', () => { urls.forEach((u) => URL.revokeObjectURL(u)); dlg.remove(); });
     dlg.addEventListener('click', async (e) => {
       if (e.target === dlg || e.target.closest('[data-close]')) return dlg.close();
-      if (e.target.closest('[data-save]')) { downloadFile(file); return toast('Image saved'); }
+      const dot = e.target.closest('[data-slide]');
+      if (dot) return strip.scrollTo({ left: +dot.dataset.slide * step(), behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+      if (e.target.closest('[data-save]')) { saveAll(); return toast(many ? `${n} images saved` : 'Image saved'); }
       if (e.target.closest('[data-data]')) { dlg.close(); return exportSession(s, true); }
       if (e.target.closest('[data-share]')) {
-        if (navigator.canShare?.({ files: [file] })) {
+        // All at once if the browser takes several files, else the one in view.
+        const shown = [files[current()]];
+        const send = navigator.canShare?.({ files }) ? files : navigator.canShare?.({ files: shown }) ? shown : null;
+        if (send) {
           try {
-            await navigator.share({ files: [file], text });
-            dlg.close();
+            await navigator.share({ files: send, text });
+            // One at a time: the sheet stays open so the next image can be swiped to and shared.
+            if (send.length < n) toast('This browser shares one image at a time: swipe to the next and share again');
+            else dlg.close();
           } catch (err) {
-            if (err.name !== 'AbortError') toast('Sharing failed. Save the image instead.');
+            if (err.name !== 'AbortError') toast(`Sharing failed. Save ${many ? 'the images' : 'the image'} instead.`);
           }
         } else {
-          downloadFile(file);
-          toast('This browser can’t share images: saved it instead');
+          saveAll();
+          toast(`This browser can’t share images: saved ${many ? 'them' : 'it'} instead`);
         }
       }
     });
@@ -483,13 +529,13 @@ function coach(a, s) {
   return { ...c, ...m, id: `${c.key}:${m.id}` };
 }
 
-// Pictures: assets/coach/<pose>.png; a live set shows the detected skill's sprite instead. A pose that
+// Pictures: assets/coach/<pose>.webp; a live set shows the detected skill's sprite instead. A pose that
 // failed once draws the hero sprite straight away, so the 1 s refresh never retries or flashes it.
 const coachMissing = new Set();
 window.__coachMiss = (img, pose) => {
   coachMissing.add(pose);
   img.setAttribute('onerror', "window.__figMiss(this, 'hero')");
-  img.src = 'assets/skills/hero.png';
+  img.src = 'assets/skills/hero.webp';
 };
 let posesWarm = false;
 function warmPoses() {
@@ -498,13 +544,13 @@ function warmPoses() {
   for (const p of POSES) {
     const img = new Image();
     img.onerror = () => coachMissing.add(p);
-    img.src = `assets/coach/${p}.png`;
+    img.src = `assets/coach/${p}.webp`;
   }
 }
 function poseHTML(pose) {
   if (SKILLS[pose]) return skillArt(pose, 'coach-fig');
   if (coachMissing.has(pose)) return skillArt('hero', 'coach-fig');
-  return `<span class="coach-fig" data-pose="${pose}"><img src="assets/coach/${pose}.png" alt="" decoding="async" onerror="window.__coachMiss(this, '${pose}')"></span>`;
+  return `<span class="coach-fig" data-pose="${pose}"><img src="assets/coach/${pose}.webp" alt="" decoding="async" onerror="window.__coachMiss(this, '${pose}')"></span>`;
 }
 
 const meterPct = ([v, goal]) => `${Math.min(100, (v / goal) * 100).toFixed(1)}%`;
@@ -631,9 +677,9 @@ function liveChip(a) {
 // Milestones across all sessions (a first few; more later). A badge unlocks once and keeps its date.
 // `art` is an optional medal illustration (transparent PNG); while it is missing the icon circle shows.
 const BADGES = [
-  { id: 'century', name: 'Century', desc: '100 jumps in one session', icon: 'fire', color: COLORS.progress, goal: 100, key: 'jumps', art: 'assets/badges/century.png' },
-  { id: 'unbroken50', name: 'Unbroken 50', desc: '50 jumps in a row', icon: 'streak', color: COLORS.jump, goal: 50, key: 'streak', art: 'assets/badges/unbroken50.png' },
-  { id: 'double', name: 'Double trouble', desc: 'Your first double under', icon: 'double', color: COLORS.rest, goal: 1, key: 'du', art: 'assets/badges/double.png' },
+  { id: 'century', name: 'Century', desc: '100 jumps in one session', icon: 'fire', color: COLORS.progress, goal: 100, key: 'jumps', art: 'assets/badges/century.webp' },
+  { id: 'unbroken50', name: 'Unbroken 50', desc: '50 jumps in a row', icon: 'streak', color: COLORS.jump, goal: 50, key: 'streak', art: 'assets/badges/unbroken50.webp' },
+  { id: 'double', name: 'Double trouble', desc: 'Your first double under', icon: 'double', color: COLORS.rest, goal: 1, key: 'du', art: 'assets/badges/double.webp' },
 ];
 // Art that failed to load once renders as the icon straight away on later renders (no empty flash).
 const medalMissing = new Set();
@@ -669,6 +715,11 @@ function noteBests(sum, atMs, live) {
     localStorage.setItem('badges', JSON.stringify(badges.unlocked));
     cloud.badgesChanged();
   }
+}
+
+// Every saved session, oldest first, so a badge missing from storage is dated by the session that first earned it.
+function noteAllBests(list) {
+  for (const m of [...list].sort((x, y) => x.startedAt - y.startedAt)) noteBests(m.summary, m.endedAt || m.startedAt, false);
 }
 
 function badgesCard() {
@@ -813,7 +864,7 @@ function dashboard(s, a, readOnly) {
     bins: a?.bins,
     binS: a?.binS || 1,
     durationS: dur,
-    goalS: GOAL_S,
+    goalS: ringGoal(dur),
     animateFrom: entering ? 0 : ringRunsShown,
     badges: {
       [ACT.JUMP]: skillArt('bounce', 'badge-art'),
@@ -832,6 +883,8 @@ function dashboard(s, a, readOnly) {
   const noJumps = over && !t?.jumps;
   const none = (text) => `<p class="muted empty">${text}</p>`;
   const bigText = t ? num(t.jumps) : '0';
+  // Jump time can't be more than the session (a safety net: analysis.js keeps them in step).
+  const jumpS = Math.min(t?.jumpTimeS || 0, dur);
   const statusPill = readOnly
     ? `<span class="chip">${when(s.meta.startedAt)}</span>`
     : s && recording() && bandLinked()
@@ -855,7 +908,7 @@ function dashboard(s, a, readOnly) {
 
   <div class="section-head"><h2>Session numbers</h2>${statusPill}</div>
   <div class="rows">
-    ${row(ICON.timer, COLORS.jump, 'Jump time', (t?.jumpTimeS || 0) / JUMP_GOAL_S, t ? mmss(t.jumpTimeS) : '0:00', `of ${mmss(JUMP_GOAL_S)}`)}
+    ${row(ICON.timer, COLORS.jump, 'Jump time', dur ? jumpS / dur : 0, mmss(jumpS), s ? `of ${mmss(dur)}` : '', s ? 'of the session' : 'no session yet')}
     ${row(ICON.fire, COLORS.progress, 'Calories', (kcal || 0) / 150, kcal === null ? '–' : num(kcal), 'kcal', kcal === null ? 'add weight in Profile' : 'estimate')}
     ${row(ICON.gauge, COLORS.rest, 'Speed', (t?.avgJpm || 0) / 200, t ? Math.round(t.avgJpm) : 0, '/min', `best ${t ? Math.round(t.bestJpm10s) : 0}`)}
     ${row(ICON.streak, COLORS.progress, 'Longest streak', (t?.longestStreak || 0) / 300, t ? num(t.longestStreak) : 0, 'jumps')}
@@ -876,7 +929,7 @@ function dashboard(s, a, readOnly) {
 
   <div class="card"><div class="card-head"><h3>Jumps per minute</h3><span>each bar = one minute</span></div>${noJumps ? none('No jumps in any minute.') : perMinuteSVG(a?.perMinute || [])}</div>
 
-  <div class="card"><div class="card-head"><h3>Sets</h3><span>${bouts.length ? `${bouts.length} so far · newest first` : over ? 'none' : 'none yet'}</span></div>
+  <div class="card"><div class="card-head"><h3>Sets</h3><span>${bouts.length ? `${bouts.length} ${over ? plural(bouts.length, 'set') : 'so far'} · newest first` : over ? 'none' : 'none yet'}</span></div>
     ${bouts.length ? `<div class="sets">${bouts.slice().reverse().map((b, k) => `<div class="set">${skillArt(b.skill, 'set-art')}<div class="set-main"><b>Set ${bouts.length - k} · ${SKILLS[b.skill].name}</b><small>${mmss(b.start)} · ${mmss(b.durationS)} · ${Math.round(b.jpm)}/min · ${one((9.81 * b.airtime * b.airtime) / 8 * 100)} cm</small></div><div class="set-val">${b.jumps}${b.doubles && b.skill === 'mixed' ? `<small>${b.doubles} DU</small>` : '<small>jumps</small>'}</div></div>`).join('')}</div>` : none(over ? 'No sets in this session.' : 'Sets appear after 3 jumps in a row.')}
   </div>
   ${readOnly ? markersCard(s) : `<div class="card"><div class="card-head"><h3>Live sensor</h3><span>total acceleration · last 4 s</span></div><div id="spark">${sparkSVG(state.live)}</div><div class="mono" id="sparkInfo"></div></div>`}
@@ -1043,7 +1096,7 @@ function skillsView() {
   const a = state.analysis;
   const card = (c) => {
     const st = a?.skills[c.key];
-    return `<button class="skill-card" data-status="${c.status}" data-act="skill:${c.key}" aria-haspopup="dialog" aria-label="${c.name}, ${SKILL_STATUS[c.status].tag}${c.level ? `, ${c.level}` : ''}" aria-describedby="how-${c.key}">${skillArt(c.key, 'skill-art')}<span class="skill-body"><span class="skill-top"><span class="skill-name">${c.name}</span>${skillTag(c.status)}${c.level ? `<span class="tag soft">${c.level}</span>` : ''}</span>${st ? `<span class="skill-count"><b>${num(st.jumps)}</b> jumps · ${st.sets} set${st.sets === 1 ? '' : 's'}</span>` : ''}<span class="skill-how" id="how-${c.key}">${c.how}</span></span><span class="skill-go">${ICON.chevron}</span></button>`;
+    return `<button class="skill-card" data-status="${c.status}" data-act="skill:${c.key}" aria-haspopup="dialog" aria-label="${c.name}, ${SKILL_STATUS[c.status].tag}${c.level ? `, ${c.level}` : ''}" aria-describedby="how-${c.key}">${skillArt(c.key, 'skill-art', true)}<span class="skill-body"><span class="skill-top"><span class="skill-name">${c.name}</span>${skillTag(c.status)}${c.level ? `<span class="tag soft">${c.level}</span>` : ''}</span>${st ? `<span class="skill-count"><b>${num(st.jumps)}</b> jumps · ${st.sets} set${st.sets === 1 ? '' : 's'}</span>` : ''}<span class="skill-how" id="how-${c.key}">${c.how}</span></span><span class="skill-go">${ICON.chevron}</span></button>`;
   };
   const groups = Object.keys(SKILL_STATUS).map((k) => [k, SKILL_CARDS.filter((c) => c.status === k)]).filter(([, cs]) => cs.length);
   return `<div class="page-head"><h1>Skills</h1><p class="muted">What the band can recognise now, and what it learns next from your filmed sessions. Tap a skill for tips.</p></div>
@@ -1055,7 +1108,9 @@ function skillsView() {
 // where the summaries hold it (only double unders do: no per-skill storage is kept for the rest).
 function skillNumbersHTML(key) {
   const a = state.analysis, s = state.session;
-  if (!a || !s) return '<p class="muted">No session on Today yet. Your numbers for this skill show here once you jump it.</p>';
+  // Filled in by openSkill from every saved session, with or without a session on Today.
+  const allTime = key === 'double' || key === 'mixed' ? '<div class="kv" data-alltime><span>All saved sessions</span><b>…</b></div>' : '';
+  if (!a || !s) return `<p class="muted">This skill’s numbers show here for the session on Today, live or just finished. History keeps every session’s totals.</p>${allTime}`;
   const st = a.skills[key];
   const label = `${recording() ? 'This session' : 'Last session'} · ${when(s.meta.startedAt)}`;
   const du = a.bouts.reduce((n, b) => n + (b.skill === key ? b.doubles : 0), 0);
@@ -1066,7 +1121,7 @@ function skillNumbersHTML(key) {
   // Double unders also turn up inside mixed sets: say how many in all.
   const allDu = a.totals.doubleUnders;
   const inAll = key === 'double' && allDu && allDu !== du ? `<div class="kv"><span>In all sets this session</span><b>${duText(allDu)}</b></div>` : '';
-  return `<p class="skill-when">${label}</p>${body}${inAll}${key === 'double' || key === 'mixed' ? '<div class="kv" data-alltime><span>All saved sessions</span><b>…</b></div>' : ''}`;
+  return `<p class="skill-when">${label}</p>${body}${inAll}${allTime}`;
 }
 const duText = (n) => `${num(n)} double under${n === 1 ? '' : 's'}`;
 
@@ -1095,7 +1150,7 @@ function openSkill(key) {
   dlg.className = 'share-sheet skill-sheet';
   dlg.setAttribute('aria-labelledby', 'skillSheetName');
   dlg.innerHTML = `<div class="sheet-body">
-    <div class="skill-hero" data-status="${c.status}">${skillArt(c.key, 'skill-art')}<button class="round" data-close aria-label="Close">${ICON.close}</button></div>
+    <div class="skill-hero" data-status="${c.status}">${skillArt(c.key, 'skill-art', true)}<button class="round" data-close aria-label="Close">${ICON.close}</button></div>
     <div class="skill-title"><h3 id="skillSheetName">${c.name}</h3>${skillTag(c.status)}${c.level ? `<span class="tag soft">${c.level}</span>` : ''}</div>
     <section><h4>How to do it</h4><p>${c.how}</p>${c.cues?.length ? `<ul class="skill-cues">${c.cues.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}</section>
     <section><h4>What the band sees</h4><p>${c.sees}</p></section>
@@ -1121,20 +1176,202 @@ function openSkill(key) {
   }
 }
 
+// What's new: the release notes sheet (js/whatsnew.js), shown once per update. Seen as soon as it opens.
+async function openWhatsNew(releases) {
+  if (document.querySelector('dialog.news-sheet')) return;
+  const art = news.preloadArt ? await news.preloadArt(releases[0]) : releases[0].art; // open with the pictures already there, minus any that failed
+  if (document.querySelector('dialog')) return; // something else opened meanwhile: wait for the next launch
+  const dlg = document.createElement('dialog');
+  dlg.className = 'share-sheet news-sheet';
+  dlg.setAttribute('aria-labelledby', 'newsTitle');
+  dlg.innerHTML = news.whatsNewHTML([{ ...releases[0], art }, ...releases.slice(1)]);
+  document.body.append(dlg);
+  news.markSeen();
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg || e.target.closest('[data-close]')) dlg.close();
+  });
+  dlg.showModal();
+  dlg.scrollTop = 0;
+}
+
+// ---------- history: one card per day, a page per day, then its sessions ----------
+import * as dayCharts from './charts.js'; // the History charts (see recentDaysHTML)
+// A day is the local calendar day a session started. The totals only add numbers each session saved in its
+// summary; a session still recording (no summary yet) is listed but adds nothing. Demo sessions count only on
+// a day that has nothing else.
+const dayKey = (ms) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const keyDate = (key) => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+const clockTime = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+function dayLabel(key) {
+  const d = keyDate(key);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const ago = Math.round((today - d) / 864e5);
+  if (ago === 0) return 'Today';
+  if (ago === 1) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short', ...(d.getFullYear() !== today.getFullYear() && { year: 'numeric' }) });
+}
+// Start tapped and stopped again with nothing in between: no jumps in under 20 s. Folded away on the day page.
+const shortSession = (m) => m.status !== 'active' && !!m.summary && !m.summary.jumps && m.summary.durationS < 20;
+// Newest day first, each day's sessions newest first (the list comes sorted newest first).
+function groupDays(list) {
+  const days = new Map();
+  for (const m of list) {
+    const k = dayKey(m.startedAt);
+    if (!days.has(k)) days.set(k, []);
+    days.get(k).push(m);
+  }
+  return [...days].map(([key, sessions]) => ({ key, sessions }));
+}
+function dayTotals(sessions) {
+  const counted = sessions.some((m) => !m.demo) ? sessions.filter((m) => !m.demo) : sessions;
+  const t = { sessions: 0, jumps: 0, jumpTimeS: 0, durationS: 0, doubleUnders: 0, sets: 0, bestJpm10s: 0, longestStreak: 0, maxHeightCm: 0, kcal: profile.weightKg ? 0 : null };
+  let paced = 0; // Σ speed × jump time, for an average weighted by jump time
+  for (const m of counted) {
+    if (!shortSession(m)) t.sessions++;
+    const s = m.summary;
+    if (!s) continue;
+    t.jumps += s.jumps || 0;
+    t.jumpTimeS += s.jumpTimeS || 0;
+    paced += (s.avgJpm || 0) * (s.jumpTimeS || 0);
+    t.sets += s.sets || 0;
+    t.durationS += s.durationS || 0;
+    t.doubleUnders += s.doubleUnders || 0;
+    t.bestJpm10s = Math.max(t.bestJpm10s, s.bestJpm10s || 0);
+    t.longestStreak = Math.max(t.longestStreak, s.longestStreak || 0);
+    t.maxHeightCm = Math.max(t.maxHeightCm, s.maxHeightCm || 0);
+    if (t.kcal !== null) t.kcal += kcalFor(s) || 0; // each session at its own pace, as on its page
+  }
+  if (!t.sessions) t.sessions = counted.length; // a day of short ones only
+  // Each session's own speed, weighted by its jump time, so a one-session day matches that session's row.
+  t.avgJpm = t.jumpTimeS ? paced / t.jumpTimeS : 0;
+  return t;
+}
+const sessionTags = (m) => `${m.demo ? '<span class="tag soft">demo</span>' : ''}${m.status === 'active' ? `<span class="tag" style="background:${COLORS.rest}">recording</span>` : ''}`;
+
+// Between the items of a card's line: the dot stays at the end of a line, so no line starts with one.
+const SEP = '&nbsp;· ';
+// History: a day. act = false for the style guide's copy (not pressable).
+function dayCardHTML({ key, sessions }, act = true) {
+  const t = dayTotals(sessions);
+  const d = keyDate(key);
+  const live = sessions.some((m) => m.status === 'active');
+  const demo = sessions.every((m) => m.demo);
+  const tint = live ? COLORS.rest : demo ? COLORS.move : COLORS.jump;
+  return `<button class="hist"${act ? ` data-act="day:${key}"` : ''}><span class="hist-date" style="background:${tint}"><b>${d.getDate()}</b><small>${d.toLocaleString(undefined, { month: 'short' })}</small></span>
+    <div class="hist-main"><div class="hist-top"><b>${dayLabel(key)}</b>${demo ? '<span class="tag soft">demo</span>' : ''}${live ? `<span class="tag" style="background:${COLORS.rest}">recording</span>` : ''}</div>
+    <small>${[`<b>${num(t.jumps)}</b>&nbsp;${plural(t.jumps, 'jump')}`, `${mmss(t.jumpTimeS)}&nbsp;jumping`, `${num(t.sessions)}&nbsp;${plural(t.sessions, 'session')}`, t.doubleUnders ? `${num(t.doubleUnders)}&nbsp;DU` : ''].filter(Boolean).join(SEP)}</small></div><span class="hist-go">${ICON.chevron}</span></button>`;
+}
+
+// A day's page: a session, its start time in the circle (an AM/PM under the time where the phone uses one).
+function sessionRowHTML(m, act = true) {
+  const s = m.summary;
+  const tint = m.status === 'active' ? COLORS.rest : m.demo ? COLORS.move : COLORS.jump;
+  const parts = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(m.startedAt));
+  const clock = parts.filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim();
+  const ampm = parts.find((p) => p.type === 'dayPeriod')?.value || '';
+  const title = !s ? `${mmss((m.n || 0) / (m.hz || 200))} recorded` : s.jumps ? `${num(s.jumps)} ${plural(s.jumps, 'jump')}` : 'No jumps';
+  const sub = !s
+    ? m.status === 'active' ? 'Still recording' : 'Open it to see the numbers'
+    : s.jumps
+      ? [`${mmss(s.jumpTimeS)}&nbsp;jumping in&nbsp;${mmss(s.durationS)}`, `${Math.round(s.avgJpm)}/min`, s.doubleUnders ? `${num(s.doubleUnders)}&nbsp;DU` : ''].filter(Boolean).join(SEP)
+      : `${mmss(s.durationS)} session`;
+  const quiet = shortSession(m); // grey circle: nothing happened in it
+  return `<button class="hist"${act ? ` data-act="open:${m.id}"` : ''}><span class="hist-date time${quiet ? ' quiet' : ''}"${quiet ? '' : ` style="background:${tint}"`}><b>${clock}</b>${ampm ? `<small>${ampm}</small>` : ''}</span>
+    <div class="hist-main"><div class="hist-top"><b>${title}</b>${sessionTags(m)}</div><small>${sub}</small></div><span class="hist-go">${ICON.chevron}</span></button>`;
+}
+
+function daySummaryHTML(t) {
+  const tile = (v, unit, label) => `<div><b>${v}${unit && v !== '–' ? `<i>${unit}</i>` : ''}</b><small>${label}</small></div>`;
+  const big = num(t.jumps);
+  return `<div class="card day-sum"><div class="day-hero"><div class="big" data-len="${big.length}" data-value="${t.jumps}">${big}</div>
+    <div class="day-sub">${plural(t.jumps, 'jump')}${t.doubleUnders ? ` · <b>${num(t.doubleUnders)}</b> double ${plural(t.doubleUnders, 'under')}` : ''}</div></div>
+    <div class="day-stats">${[
+      // Three to a row: time, then the jumps, then the speeds (two halves, or three with calories).
+      tile(mmss(t.jumpTimeS), '', 'jump time'),
+      tile(mmss(t.durationS), '', 'session time'),
+      tile(num(t.sessions), '', plural(t.sessions, 'session')),
+      tile(num(t.sets), '', plural(t.sets, 'set')),
+      tile(num(t.longestStreak), '', 'longest streak'),
+      tile(t.maxHeightCm ? one(t.maxHeightCm) : '–', 'cm', 'highest jump'),
+      tile(t.jumps ? Math.round(t.avgJpm) : '–', '/min', 'average speed'),
+      tile(t.bestJpm10s ? Math.round(t.bestJpm10s) : '–', '/min', 'best speed'),
+      t.kcal !== null && t.jumps ? tile(num(t.kcal), 'kcal', 'calories, estimate') : '',
+    ].join('')}</div></div>`;
+}
+
+// Two charts, from the saved summaries only. A namespace import, like whatsnew.js: a first open after an update
+// can pair this file with an older cached charts.js, and then the charts are just left out.
+// History: jumps on each of the last 14 days, today on the right, so the days without jumping show too.
+// Left out until at least 2 of those days have jumps.
+function recentDaysHTML(groups) {
+  if (!dayCharts.daysSVG) return '';
+  const byKey = new Map(groups.map((g) => [g.key, g.sessions]));
+  const days = [];
+  for (let k = 13; k >= 0; k--) {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - k);
+    const key = dayKey(d.getTime());
+    const sessions = byKey.get(key);
+    days.push({ label: String(d.getDate()), value: sessions ? dayTotals(sessions).jumps : 0, today: k === 0, act: sessions ? `day:${key}` : '' });
+  }
+  const active = days.filter((d) => d.value).length;
+  if (active < 2) return '';
+  return `<div class="card"><div class="card-head"><h3>Last 14 days</h3><span>jumps per day · jumped on ${active} of 14 days</span></div>${dayCharts.daysSVG(days)}</div>`;
+}
+// A day's page: jumps per session in the order they happened, which one carried the day. From 3 sessions with
+// jumps (fewer read fine as rows). Tapping a bar opens that session.
+function daySessionsChartHTML(sessions) {
+  if (!dayCharts.sessionsSVG) return '';
+  const counted = sessions.some((m) => !m.demo) ? sessions.filter((m) => !m.demo) : sessions;
+  const list = counted.filter((m) => m.summary?.jumps).reverse();
+  if (list.length < 3) return '';
+  // 24-hour labels (18:29): short enough for a bar, and never an hour without its AM/PM.
+  const fmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const clock = (ms) => fmt.format(new Date(ms));
+  const items = list.map((m, k) => ({ label: list.length > 10 && k % 2 ? '' : clock(m.startedAt), value: m.summary.jumps, act: `open:${m.id}` }));
+  return `<div class="card"><div class="card-head"><h3>Through the day</h3><span>jumps per session · earliest first</span></div>${dayCharts.sessionsSVG(items)}</div>`;
+}
+
+// null when the day has no sessions left (deleted meanwhile).
+async function dayView(key) {
+  state.history = await store.listSessions();
+  const sessions = state.history.filter((m) => dayKey(m.startedAt) === key);
+  if (!sessions.length) return null;
+  const label = dayLabel(key);
+  const d = keyDate(key);
+  const date = d.toLocaleDateString(undefined, label === 'Today' || label === 'Yesterday' ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' });
+  const first = Math.min(...sessions.map((m) => m.startedAt));
+  const last = Math.max(...sessions.map((m) => m.endedAt || m.startedAt + ((m.n || 0) / (m.hz || 200)) * 1000));
+  const span = clockTime(first) === clockTime(last) ? ` · ${clockTime(first)}` : ` · ${clockTime(first)} to ${clockTime(last)}`;
+  const main = sessions.filter((m) => !shortSession(m));
+  const short = main.length ? sessions.filter(shortSession) : [];
+  const shown = main.length ? main : sessions;
+  return `<button class="back" data-act="back:history">${ICON.back}<span>History</span></button>
+  <div class="page-head"><h1>${label}</h1><p class="muted">${date}${span}</p></div>
+  ${daySummaryHTML(dayTotals(sessions))}
+  ${daySessionsChartHTML(sessions)}
+  <div class="section-head day-list-head"><h2>Sessions</h2><span class="chip">newest first</span></div>
+  <div class="hist-list">${shown.map((m) => sessionRowHTML(m)).join('')}</div>
+  ${short.length ? `<details class="hist-short"${state.dayShortOpen ? ' open' : ''}><summary>${short.length} short ${plural(short.length, 'session')} with no jumps</summary><div class="hist-list">${short.map((m) => sessionRowHTML(m)).join('')}</div></details>` : ''}`;
+}
+
 async function historyView() {
   state.history = await store.listSessions();
   const est = await store.storageEstimate();
-  const rows = state.history.map((m) => {
-    const s = m.summary;
-    const d = new Date(m.startedAt);
-    const tint = m.status === 'active' ? COLORS.rest : m.demo ? COLORS.move : COLORS.jump;
-    return `<button class="hist" data-act="open:${m.id}"><span class="hist-date" style="background:${tint}"><b>${d.getDate()}</b><small>${d.toLocaleString(undefined, { month: 'short' })}</small></span>
-      <div class="hist-main"><div class="hist-top"><b>${d.toLocaleString(undefined, { weekday: 'long', hour: '2-digit', minute: '2-digit' })}</b>${m.demo ? '<span class="tag soft">demo</span>' : ''}${m.status === 'active' ? `<span class="tag" style="background:${COLORS.rest}">recording</span>` : ''}</div>
-      <small>${s ? `${mmss(s.durationS)} · <b>${num(s.jumps)}</b> jumps · ${Math.round(s.avgJpm)}/min${s.doubleUnders ? ` · ${s.doubleUnders} DU` : ''}` : `${mmss(m.n / m.hz)} recorded`}</small></div><span class="hist-go">${ICON.chevron}</span></button>`;
-  });
+  const days = groupDays(state.history);
+  const rows = days.map((day) => dayCardHTML(day));
   const signedIn = !!cloud.acct.me;
-  return `<div class="page-head"><h1>History</h1><p class="muted" id="histNote" data-signed="${signedIn}">Sessions are saved on this phone${signedIn ? ' and backed up to your account' : ''}.${est ? ` Using ${one((est.usage || 0) / 1e6)} MB.` : ''}</p></div>
-  ${rows.length ? `<div class="hist-list">${rows.join('')}</div>` : `<div class="card empty-state">${skillArt('rest', 'art')}<div><p><b>No sessions yet</b><span class="muted">Connect the band and tap start. Every session is saved here.</span></p><button class="pill dark small" data-tab="today">Go to Today</button></div></div>`}`;
+  return `<div class="page-head"><h1>History</h1><p class="muted" id="histNote" data-signed="${signedIn}">Sessions are saved on this phone${signedIn ? ' and backed up to your account' : ''}.${est ? ` Using ${one((est.usage || 0) / 1e6)}&nbsp;MB.` : ''}</p></div>
+  ${rows.length ? `${recentDaysHTML(days)}<div class="hist-list">${rows.join('')}</div>` : `<div class="card empty-state">${skillArt('rest', 'art')}<div><p><b>No sessions yet</b><span class="muted">Connect the band and tap start. Every session is saved here.</span></p><button class="pill dark small" data-tab="today">Go to Today</button></div></div>`}`;
 }
 
 function bandStatsHTML(tech = false) {
@@ -1229,7 +1466,7 @@ const onStyleGuide = () => location.hash === '#components';
 function componentsView() {
   const seq = [[ACT.REST, 40], [ACT.MOVE, 60], [ACT.JUMP, 150], [ACT.REST, 60], [ACT.JUMP, 120], [ACT.MOVE, 40], [ACT.JUMP, 90], [ACT.REST, 30]];
   const bins = Uint8Array.from(seq.flatMap(([a, n]) => Array(n).fill(a)));
-  const ring = ringSVG({ bins, binS: 1, durationS: bins.length, goalS: GOAL_S, badges: { [ACT.JUMP]: skillArt('bounce', 'badge-art'), [ACT.MOVE]: skillArt('walk', 'badge-art'), [ACT.REST]: skillArt('rest', 'badge-art') } });
+  const ring = ringSVG({ bins, binS: 1, durationS: bins.length, goalS: ringGoal(bins.length), badges: { [ACT.JUMP]: skillArt('bounce', 'badge-art'), [ACT.MOVE]: skillArt('walk', 'badge-art'), [ACT.REST]: skillArt('rest', 'badge-art') } });
   const landings = Array.from({ length: 40 }, (_, k) => ({ airtime: k % 5 === 4 ? 0.42 : 0.27 + (k % 3) * 0.012, kind: k % 5 === 4 ? 'double' : k > 32 ? 'alt' : 'single' }));
   const cap = (t) => `<div class="cg-cap">${t}</div>`;
   const sec = (title, body) => `<section class="cg-sec"><h2 class="h2">${title}</h2>${body}</section>`;
@@ -1254,7 +1491,12 @@ function componentsView() {
     <div class="card"><div class="card-head"><h3>List card</h3><span>Key-value rows</span></div>${[['Status', 'connected'], ['Sample rate', '200 Hz · ±16 g · ±2000 dps'], ['Band memory', '54.6 min rolling']].map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`)}
   ${sec('Rows', `${cap('Metric rows')}<div class="rows">${row(ICON.timer, COLORS.jump, 'Jump time', 0.62, '9:18', 'of 15:00')}${row(ICON.gauge, COLORS.accent, 'Speed', 0.74, 148, '/min', 'best 171')}${row(ICON.up, COLORS.move, 'Jump height', 0.3, '4.6', 'cm', 'max 14.2 cm')}</div>
     ${cap('Set rows')}<div class="card"><div class="sets">${[['double', 'Set 4 · Double unders', '12:40 · 0:25 · 118/min · 14.2 cm', 48], ['bounce', 'Set 3 · Basic bounce', '8:02 · 1:15 · 152/min · 4.1 cm', 186]].map(([k, b, sm, v]) => `<div class="set">${skillArt(k, 'set-art')}<div class="set-main"><b>${b}</b><small>${sm}</small></div><div class="set-val">${v}<small>jumps</small></div></div>`).join('')}</div></div>
-    ${cap('History row')}<div class="hist-list"><button class="hist"><span class="hist-date" style="background:${COLORS.jump}"><b>19</b><small>Dec</small></span><div class="hist-main"><div class="hist-top"><b>Saturday 17:05</b><span class="tag soft">demo</span></div><small>26:00 · <b>1,482</b> jumps · 141/min · 52 DU</small></div><span class="hist-go">${ICON.chevron}</span></button></div>`)}
+    ${cap('History · a day · a session in that day')}${(() => {
+      const at = (h, min) => new Date(2026, 11, 19, h, min).getTime();
+      const sum = (jumps, durationS, jumpTimeS, doubleUnders) => ({ jumps, durationS, jumpTimeS, avgJpm: jumps ? (jumps / jumpTimeS) * 60 : 0, bestJpm10s: 164, doubleUnders, longestStreak: 212, sets: 6, maxHeightCm: 14.2 });
+      const day = [{ id: 'a', startedAt: at(17, 5), summary: sum(1482, 1560, 630, 52) }, { id: 'b', startedAt: at(8, 40), summary: sum(326, 420, 140, 0) }];
+      return `<div class="hist-list">${dayCardHTML({ key: dayKey(at(12, 0)), sessions: day }, false)}${sessionRowHTML({ ...day[0], demo: true }, false)}</div>`;
+    })()}`)}
   ${sec('Inputs', `<div class="card">${cap('Segmented control')}<div class="seg"><button class="on">Auto</button><button>Light</button><button>Dark</button></div>
     ${cap('Slider · value bubble · filled track')}<label class="slider"><span>Landing above</span><input type="range" min="1.2" max="5" step="0.1" value="2" style="--p:21%"><b>2 g</b></label>
     ${cap('Switch · off · on · disabled')}<label class="toggle"><input type="checkbox" role="switch"><span>Off</span></label><label class="toggle"><input type="checkbox" role="switch" checked><span>On</span></label><label class="toggle"><input type="checkbox" role="switch" disabled><span>Disabled</span></label></div>`)}
@@ -1277,7 +1519,7 @@ function renderChrome() {
   const label = !state.band ? 'Connect' : st === 'connected' ? state.band.name : st === 'reconnecting' ? 'Reconnecting…' : st === 'connecting' ? 'Connecting…' : 'Connect';
   pill.className = `conn ${st}`;
   pill.innerHTML = `<i></i><span>${label}</span>`;
-  const navTab = state.tab === 'session' ? 'history' : state.tab;
+  const navTab = state.tab === 'session' || state.tab === 'day' ? 'history' : state.tab;
   document.querySelectorAll('.nav [data-tab], .top .icon-btn[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === navTab));
   const fab = $('#fab');
   const mode = fabMode();
@@ -1330,11 +1572,24 @@ async function render(force = false) {
   if (key === 'components') {
     if (entering || force) v.innerHTML = componentsView();
   } else if (state.tab === 'today') setToday(v, bandLinked() ? dashboard(state.session, state.analysis, false) : dashboard(null, null, false));
-  else if (state.tab === 'session' && state.view) v.innerHTML = `<button class="back" data-act="tab:history">${ICON.back}<span>History</span></button>${dashboard(state.view.session, state.view.analysis, true)}`;
-  else if (state.tab === 'history') {
+  else if (state.tab === 'session' && state.view) {
+    // Back to the day it was opened from (its label), else to History.
+    const [to, label] = state.viewFrom === 'day' && state.day ? ['day', dayLabel(state.day)] : ['history', 'History'];
+    v.innerHTML = `<button class="back" data-act="back:${to}">${ICON.back}<span>${label}</span></button>${dashboard(state.view.session, state.view.analysis, true)}`;
+  } else if (state.tab === 'history') {
     const slow = setTimeout(() => (v.innerHTML = `<div class="page-head"><h1>History</h1><p class="muted">Loading sessions…</p></div>${skeletonRows(3)}`), 150);
     const html = await historyView();
     clearTimeout(slow);
+    v.innerHTML = html;
+  } else if (state.tab === 'day') {
+    const slow = setTimeout(() => state.tab === 'day' && (v.innerHTML = `<div class="page-head"><h1>${dayLabel(state.day)}</h1><p class="muted">Loading sessions…</p></div>${skeletonRows(3)}`), 150);
+    const html = await dayView(state.day);
+    clearTimeout(slow);
+    if (state.tab !== 'day') return; // left while loading
+    if (!html) { // nothing left on that day: back to History, as the back gesture would go
+      if (histDepth() > 0 && history.state.tab === 'day') return traverse(-1); // popstate shows History
+      return showBack('history');
+    }
     v.innerHTML = html;
   } else if (state.tab === 'profile') {
     // Already on the profile: refresh the header, numbers and badges only, so the form keeps focus and what is typed.
@@ -1356,7 +1611,11 @@ async function render(force = false) {
     v.innerHTML = `<div id="profileHead">${parts.head}</div>${accountCardHTML('profile')}<div id="profileLive">${parts.body}</div>${aboutCardHTML()}`;
     $('#profileHead').dataset.html = parts.head;
     $('#profileLive').dataset.html = parts.body;
-  } else if (state.tab === 'skills') v.innerHTML = skillsView();
+  } else if (state.tab === 'skills') {
+    const html = skillsView();
+    if (entering || force || v.dataset.skills !== html) v.innerHTML = html; // same page: the animations keep playing
+    v.dataset.skills = html;
+  }
   else if (state.tab === 'band') v.innerHTML = bandView();
   ringRunsShown = +($('#view .ring')?.dataset.runs || 0);
   animateHero(entering);
@@ -1408,6 +1667,105 @@ window.addEventListener('hashchange', () => {
   render();
 });
 
+// ---------- back gesture ----------
+// Android's back gesture steps back through the pages opened inside History: a session, then its day, then
+// History, then out of the app. Opening a day or a session pushes a history entry (depth 1 and 2 above the
+// app's first entry). Switching tabs steps back to that first entry and replaces it, so Back from any tab
+// leaves the app. An open dialog takes the gesture first: Chrome's close watcher closes it, with no history step.
+history.scrollRestoration = 'manual'; // the scroll is put back below, once the page has its content
+const histDepth = () => (history.state?.jump ? history.state.depth || 0 : 0);
+const pushPage = (page) => history.pushState({ jump: 1, ...page, depth: histDepth() + 1 }, '');
+const rootEntry = (url) => history.replaceState({ jump: 1, tab: state.tab, depth: 0 }, '', url);
+let unwinding = false; // a tab switch is stepping back to the first entry: replace it there, show nothing new
+let traversing = 0; // a history step of ours is on its way to popstate: one at a time, so taps can't overshoot
+function traverse(n) {
+  if (traversing) return;
+  const me = (traversing = setTimeout(() => traversing === me && (traversing = 0), 1000)); // in case no popstate comes
+  history.go(n);
+}
+
+// A tab of its own (the bottom nav, the top buttons, a coach's link).
+function goTab(tab) {
+  state.tab = tab;
+  const d = histDepth();
+  if (d > 0) {
+    unwinding = true;
+    traverse(-d);
+  } else rootEntry(onStyleGuide() ? location.pathname + location.search : undefined);
+  window.scrollTo(0, 0);
+  return render();
+}
+
+// The page this one was opened from, scrolled where it was (with the day's short sessions still unfolded).
+async function showBack(to) {
+  state.tab = to === 'day' && state.day ? 'day' : 'history';
+  await render();
+  if (state.tab === to) window.scrollTo(0, state.backScroll?.[to] || 0);
+}
+// The in-app back button: the same step as the back gesture (popstate does the rest), else straight there.
+const back = (to) => (histDepth() > 0 ? traverse(-1) : showBack(to));
+
+window.addEventListener('popstate', (e) => {
+  traversing = 0;
+  if (unwinding) {
+    if (histDepth() > 0) return traverse(-histDepth()); // landed short: a back step was already on its way
+    unwinding = false;
+    return rootEntry();
+  }
+  for (const d of document.querySelectorAll('dialog[open]')) d.close(); // nothing stays over a page it doesn't belong to
+  if (document.body.classList.contains('is-welcome')) return;
+  const st = e.state?.jump ? e.state : null;
+  if (st?.tab === 'day' && st.day) {
+    state.day = st.day;
+    return showBack('day');
+  }
+  if (st?.tab === 'session' && st.id) return openSession(st.id, false); // forward again
+  if (state.tab === 'day' || state.tab === 'session') return showBack('history');
+});
+// Reopened on a day or a session (a reload, or Android bringing the page back): the app starts on Today, so
+// step back to the first entry; otherwise mark this one as it.
+if (histDepth() > 0) {
+  unwinding = true;
+  traverse(-histDepth());
+} else rootEntry();
+
+// History lists days; a day's page lists its sessions.
+let opening = false;
+async function openSession(id, push = true) {
+  // The session still recording lives on Today: a copy here would sit frozen, with a Delete button.
+  if (recording() && state.session.meta.id === id) {
+    if (!bandLinked()) toast('Still recording. Connect the band to see it live.');
+    return goTab('today');
+  }
+  if (opening) return;
+  opening = true;
+  try {
+    const from = state.tab === 'day' ? 'day' : 'history';
+    const y = window.scrollY;
+    const shortOpen = !!$('#view .hist-short[open]');
+    if (state.session?.meta.id !== id && (await cloud.isRemote(id))) {
+      toast('Downloading from your account…');
+      try {
+        await cloud.download(id);
+      } catch (err) {
+        return toast(err.message);
+      }
+    }
+    const s = state.session?.meta.id === id ? state.session : await store.loadSession(id);
+    if (!s) return;
+    state.view = { session: s, analysis: analyze(s.analysisInput(), state.params) };
+    state.viewFrom = from;
+    state.backScroll = { ...state.backScroll, [from]: y };
+    if (from === 'day') state.dayShortOpen = shortOpen;
+    state.tab = 'session';
+    if (push) pushPage({ tab: 'session', id, day: state.day });
+    window.scrollTo(0, 0);
+    return render();
+  } finally {
+    opening = false;
+  }
+}
+
 // ---------- actions ----------
 const actions = {
   connect: () => connectBand(),
@@ -1427,8 +1785,8 @@ const actions = {
     await loadPastSessions();
     cloud.sessionDeleted(s.meta.id);
     if (state.session?.meta.id === s.meta.id) { state.session = null; state.analysis = null; }
-    state.tab = 'history';
-    render();
+    // Back to the day it was opened from, scrolled where it was (render() goes on to History if it's empty now).
+    return back(state.viewFrom === 'day' && state.day ? 'day' : 'history');
   },
   fab: () => ({ stop: stopSession, play: () => startSession(), connect: connectBand })[fabMode()](),
   catchup: () => startSession(true),
@@ -1443,9 +1801,7 @@ const actions = {
   signin: () => cloud.signIn(),
   // Profile's account line: open Settings with the Account card in view.
   'manage-account': async () => {
-    state.tab = 'band';
-    window.scrollTo(0, 0);
-    await render();
+    await goTab('band');
     $('#account')?.scrollIntoView({ block: 'nearest' });
   },
   signout: async () => {
@@ -1462,37 +1818,25 @@ const actions = {
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-act],[data-tab]');
   if (!el) return;
-  if (el.dataset.tab) {
-    state.tab = el.dataset.tab;
-    if (onStyleGuide()) history.replaceState(null, '', location.pathname + location.search);
-    window.scrollTo(0, 0);
-    return render();
-  }
+  if (el.dataset.tab) return goTab(el.dataset.tab);
   const act = el.dataset.act;
   if (act === 'sendall' || act === 'glow' || act === 'share-rec') return;
-  if (act.startsWith('tab:')) {
-    state.tab = act.slice(4);
-    window.scrollTo(0, 0);
-    return render();
-  }
+  if (act.startsWith('tab:')) return goTab(act.slice(4));
   if (act.startsWith('skill:')) return openSkill(act.slice(6));
-  if (act.startsWith('open:')) {
-    const id = act.slice(5);
-    if (state.session?.meta.id !== id && (await cloud.isRemote(id))) {
-      toast('Downloading from your account…');
-      try {
-        await cloud.download(id);
-      } catch (err) {
-        return toast(err.message);
-      }
-    }
-    const s = state.session?.meta.id === id ? state.session : await store.loadSession(id);
-    if (!s) return;
-    state.view = { session: s, analysis: analyze(s.analysisInput(), state.params) };
-    state.tab = 'session';
+  // History lists days; a day's page lists its sessions (see openSession). Back returns to the page it came
+  // from, scrolled where it was (and with the day's short sessions still unfolded).
+  if (act.startsWith('day:')) {
+    if (state.tab !== 'history') return; // a second tap while the day opens
+    state.day = act.slice(4);
+    state.backScroll = { history: window.scrollY };
+    state.dayShortOpen = false;
+    state.tab = 'day';
+    pushPage({ tab: 'day', day: state.day });
     window.scrollTo(0, 0);
     return render();
   }
+  if (act.startsWith('back:')) return back(act.slice(5));
+  if (act.startsWith('open:')) return openSession(act.slice(5));
   try {
     await actions[act]?.();
   } catch (err) {
@@ -1581,7 +1925,7 @@ cloud.events.addEventListener('data', async () => {
   Object.assign(profile, loadProfile());
   try {
     badges.unlocked = JSON.parse(localStorage.getItem('badges') || '{}') || {};
-    for (const m of await store.listSessions()) noteBests(m.summary, m.endedAt || m.startedAt, false);
+    noteAllBests(await store.listSessions());
     await loadPastSessions();
   } catch {}
   if (state.tab === 'history') render(true);
@@ -1595,10 +1939,10 @@ initInstall(() => render());
   const signin = new URLSearchParams(location.search).get('signin'); // back from Google
   const onboarding = !welcomeDone(); // signed in from the welcome's first step, not from Settings
   if (signin) {
-    history.replaceState(null, '', location.pathname + location.hash);
     if (onboarding) {
       if (signin === 'ok') finishAccountStep(); // on to step 2: the band
     } else state.tab = 'band';
+    rootEntry(location.pathname + location.hash);
   }
   render();
   if (signin === 'ok') toast(onboarding ? 'Signed in. Now connect your band.' : 'Signed in. Sharing your recordings is on: turn it off here any time.');
@@ -1610,8 +1954,12 @@ initInstall(() => render());
       skipWelcome(); // already uses Jump: open straight to the app
       if (document.body.classList.contains('is-welcome')) render();
     }
-    for (const m of list) noteBests(m.summary, m.endedAt || m.startedAt, false);
+    noteAllBests(list);
     await loadPastSessions();
+    // Release notes, once per update, for people who used Jump before (not on the landing page).
+    const known = list.some((m) => !m.demo) || returning || welcomeDone() || !!localStorage.getItem('profile') || !!localStorage.getItem('badges');
+    const unseen = news.unseenReleases(known);
+    if (unseen.length && !document.body.classList.contains('is-welcome')) openWhatsNew(unseen);
     const active = list.find((m) => m.status === 'active');
     if (active) {
       const s = await store.loadSession(active.id);

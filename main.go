@@ -19,7 +19,8 @@ import (
 // Only the files the app serves: not app/assets/raw (local-only) or anything else in app/.
 //
 //go:embed app/index.html app/manifest.webmanifest app/sw.js app/css app/js
-//go:embed app/assets/badges app/assets/coach app/assets/fonts app/assets/icons app/assets/site app/assets/skills
+//go:embed app/assets/badges app/assets/coach app/assets/fonts app/assets/icons app/assets/moves app/assets/site app/assets/skills
+//go:embed app/docs app/whw
 var appFiles embed.FS
 
 func main() {

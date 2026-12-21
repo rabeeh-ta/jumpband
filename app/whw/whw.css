@@ -1,0 +1,82 @@
+/* jump: what, how, why. The docs' black and white (paper, ink, one grey), flat, no boxes.
+   The questions are the big move: lowercase serif, the key word underlined in ink.
+   One reading column by default. body.a puts what, how and why side by side on wide screens. */
+:root {
+  --ink: #111;
+  --ink-2: #555;
+  --rule: #d9d9d9;
+  --paper: #fff;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+  --mono: ui-monospace, Menlo, 'SF Mono', Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; }
+body { margin: 0 auto; max-width: 42rem; padding: 48px 24px 64px; font: 18px/1.6 var(--serif); }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+p { margin: 0 0 14px; }
+
+.top { border-bottom: 2px solid var(--ink); padding-bottom: 14px; }
+.kicker { font: 12.5px/1 var(--mono); letter-spacing: .04em; color: var(--ink-2); margin: 0 0 8px; }
+.top h1 { font-size: 30px; line-height: 1; letter-spacing: -.01em; margin: 0; font-weight: 600; }
+
+.cols > section { margin-top: 72px; }
+.cols > section:first-child { margin-top: 48px; }
+h2 { font-size: clamp(36px, 6.4vw, 52px); line-height: 1.12; letter-spacing: -.015em; font-weight: 600; margin: 0 0 24px; }
+.key {
+  text-decoration-line: underline;
+  text-decoration-thickness: 4px;
+  text-underline-offset: .18em;
+  text-decoration-skip-ink: auto;
+}
+h3 { font: 13px/1.4 var(--mono); letter-spacing: .02em; color: var(--ink-2); font-weight: 400; margin: 30px 0 10px; }
+
+/* what it tracks today: plain-text status, then the skills */
+.status { display: grid; grid-template-columns: 5.6em 1fr; gap: 4px 12px; margin: 0; }
+.status dt { font: 12.5px/2.3 var(--mono); color: var(--ink-2); }
+.status dd { margin: 0; }
+
+/* the two pictures share one height: columns in the ratio of their widths at equal height */
+.pics { margin: 30px 0 0; display: grid; grid-template-columns: 1.322fr .8fr; gap: 12px; }
+.pics img { width: 100%; border: 1px solid var(--rule); }
+.pics figcaption { grid-column: 1 / -1; font: 12.5px/1.45 var(--mono); color: var(--ink-2); }
+
+.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 2.4em 1fr; margin-bottom: 10px; }
+.steps li::before { content: counter(s, decimal-leading-zero); font: 13px/2.2 var(--mono); color: var(--ink-2); }
+
+/* one thought per line */
+.lines { list-style: none; margin: 0; padding: 0; }
+.lines li { margin-bottom: 10px; }
+.lines li:last-child { margin-bottom: 0; }
+
+.go { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font: 14px/1.45 var(--mono); margin: 28px 0 0; }
+
+.links { margin-top: 72px; padding-top: 18px; border-top: 2px solid var(--ink); }
+.links h3 { margin-top: 0; }
+.links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font: 15px/1.4 var(--mono); }
+.links a::after { content: ' →'; }
+.links small { display: block; font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+
+@media (max-width: 560px) {
+  body { padding: 32px 20px 56px; font-size: 17px; }
+  .cols > section { margin-top: 56px; }
+  .cols > section:first-child { margin-top: 36px; }
+  h2 { margin-bottom: 20px; }
+  .key { text-decoration-thickness: 3px; }
+  .status dt { line-height: 2.18; }
+  .links { margin-top: 56px; }
+}
+
+/* A: side by side once there's room. Each column opens with its question, and the questions share
+   one row (subgrid), so the answers start level even when a question wraps. */
+@media (min-width: 980px) {
+  body.a { max-width: 80rem; padding: 56px 40px 56px; font-size: 16.5px; }
+  .a .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto; column-gap: 48px; margin-top: 44px; }
+  .a .cols > section { display: grid; grid-row: span 2; grid-template-rows: subgrid; margin: 0; }
+  /* sized so "why did i build it?" stays on one line down to 980px; balanced if it ever wraps */
+  .a h2 { font-size: clamp(28px, 3.05vw, 44px); line-height: 1.2; text-wrap: balance; margin-bottom: 22px; }
+  .a .status dt { line-height: 2.2; }
+  .a .links { margin-top: 56px; }
+  .a .links ul { display: flex; flex-wrap: wrap; gap: 12px 40px; }
+}

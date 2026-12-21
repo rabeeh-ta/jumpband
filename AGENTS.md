@@ -57,6 +57,24 @@ An ankle-worn jump rope tracker: firmware in `src/`, the phone web app in `app/`
   before the sign-in tap. The export includes only people sharing at the time of export.
 - Design: `docs/superpowers/specs/2026-12-21-cloud-backup-design.md`.
 
+## Release notes
+
+Every deploy that changes something people can see adds a release at the top of `RELEASES` in
+`app/js/whatsnew.js` (unique id, date, title, 2-3 short items, newest art first). People who already use
+Jump see it once as a "What's new" sheet; new installs skip it.
+
+## Pages beside the app
+
+Two plain pages, black and white, that the service worker never answers with the app:
+- `app/docs/` at `/docs/`: the technical notes (the band, filming, how each skill is measured; real
+  photos and charts). `app/docs/tracker/` at `/docs/tracker/` is the skill tracker: the owner's own
+  progress on teaching the counter each skill (what it tracks correctly, what data each one still
+  needs). It is not a workout plan, so app users aren't sent there.
+- `app/whw/` at `/whw/`: the owner's personal What / How / Why page, the one they keep for every
+  project. First person and short, three questions (what is jump? how is it built? why did i build
+  it?), linking to everything: the app, the technical notes, the skill tracker, the source and their
+  site. Keep its copy plain text in the HTML.
+
 ## Deploy
 
 Put `CRAFTIT_URL`, `CRAFTIT_PROJECT` and `CRAFTIT_TOKEN` in `.env.deploy` (never committed), then

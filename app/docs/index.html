@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jump: how it’s built</title>
+<meta name="description" content="Technical notes on Jump, an ankle-worn jump rope tracker: the band, the filming method, and how each skill is measured.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="/assets/icons/icon-192.png">
+<link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<header class="masthead">
+  <p class="back"><a href="/whw/">← what, how, why</a></p>
+  <p class="kicker">Technical notes · December 2026</p>
+  <h1>Jump: how it’s built</h1>
+  <p class="lede">A motion sensor on one ankle, a phone, and a few hundred filmed jumps. These notes show how the band is built, how we got ground truth, and how each skill is measured.</p>
+  <nav class="toc" aria-label="Contents">
+    <a href="#band">1 The band</a>
+    <a href="#pipeline">2 Data path</a>
+    <a href="#truth">3 Ground truth</a>
+    <a href="#films">4 Filmed sessions</a>
+    <a href="#jump">5 One jump</a>
+    <a href="#skills">6 Skills</a>
+    <a href="#accuracy">7 Accuracy</a>
+    <a href="#app">8 The app</a>
+    <a href="#next">9 Next</a>
+  </nav>
+</header>
+
+<main>
+<section id="band">
+  <h2><span class="n">1</span>The band</h2>
+  <div class="split">
+    <figure>
+      <img src="img/photos/band.webp" alt="The band strapped to the outside of the right ankle" loading="lazy">
+      <figcaption><b>Fig. 1</b> The band’s strap on the right ankle. The sensor sits on the outside.</figcaption>
+    </figure>
+    <table class="spec">
+      <tr><th>Board</th><td>M5Stack AtomS3R (ESP32-S3)</td></tr>
+      <tr><th>Sensor</th><td>BMI270, 6-axis IMU</td></tr>
+      <tr><th>Rate</th><td>200 samples/s</td></tr>
+      <tr><th>Range</th><td>±16 g, ±2000 °/s</td></tr>
+      <tr><th>Memory</th><td>8 MB PSRAM ring, ~55 min</td></tr>
+      <tr><th>Link</th><td>Bluetooth LE</td></tr>
+      <tr><th>Power</th><td>USB-C power bank</td></tr>
+      <tr><th>Controls</th><td>None: screen removed</td></tr>
+    </table>
+  </div>
+  <p>The band records every sample from power-on, so nothing is lost when the phone is away. The phone asks for samples by number and fills any gaps.</p>
+</section>
+
+<section id="pipeline">
+  <h2><span class="n">2</span>Data path</h2>
+  <ol class="flow" aria-label="Data path">
+    <li><b>Ankle band</b><span>200 Hz accel + gyro</span></li>
+    <li><b>Bluetooth LE</b><span>numbered packets, resend on gaps</span></li>
+    <li><b>Phone app</b><span>counter runs in the browser</span></li>
+    <li><b>Phone storage</b><span>raw samples kept, CSV export</span></li>
+    <li class="opt"><b>Cloud backup</b><span>optional sign-in</span></li>
+  </ol>
+  <p>The counter is plain JavaScript in the app, so it can be retuned without touching the band.</p>
+</section>
+
+<section id="truth">
+  <h2><span class="n">3</span>Ground truth</h2>
+  <p>Every rule in the counter was tuned against filmed sessions: a phone on the floor at 30 or 60 fps, the band recording at the same time.</p>
+  <figure>
+    <img src="img/photos/setup.webp" alt="Filming setup: phone on the floor, jumper skipping in an office" loading="lazy">
+    <figcaption><b>Fig. 2</b> The filming setup: the phone lies on the floor, facing the jumper.</figcaption>
+  </figure>
+  <ol class="steps">
+    <li>Start the band, start the camera.</li>
+    <li>Stomp 3 times with the band foot.</li>
+    <li>Skip. Read the band over Bluetooth.</li>
+    <li>Line up the stomps; label every landing frame by frame.</li>
+  </ol>
+  <figure>
+    <img src="img/photos/stomps.webp" alt="Three video frames, one per stomp" loading="lazy">
+    <img src="img/charts/sync.svg" alt="Band acceleration with three stomp spikes lined up with the video frame times" loading="lazy" class="chart">
+    <figcaption><b>Fig. 3</b> Three stomps in the video and in the band data. They line up to within 30 ms.</figcaption>
+  </figure>
+</section>
+
+<section id="films">
+  <h2><span class="n">4</span>Filmed sessions</h2>
+  <p>Every clip filmed so far, oldest first.</p>
+  <figure>
+    <ol class="films">
+      <li class="film">
+        <img src="img/films/20261220-0115.webp" width="904" height="220" alt="Four frames of shins and feet: a stomp, then a basic bounce: down, up, down" loading="lazy">
+        <div>
+          <p class="when">20 Dec · 01:15 · 34 s · 30 fps · front</p>
+          <table class="spec">
+            <tr><th>Done</th><td>3 stomps, then a slow basic bounce (~105/min)</td></tr>
+            <tr><th>Count</th><td>22 of 22 <small>session 3</small></td></tr>
+          </table>
+        </div>
+      </li>
+      <li class="film">
+        <img src="img/films/20261220-0124.webp" width="904" height="220" alt="Four frames: a bounce in the air over the rope, the landing, then two alternate steps" loading="lazy">
+        <div>
+          <p class="when">20 Dec · 01:24 · 46 s · 29 fps · front</p>
+          <table class="spec">
+            <tr><th>Done</th><td>Basic bounce, a few alternate steps; no stomps</td></tr>
+            <tr><th>Count</th><td>— <small>no band data</small></td></tr>
+          </table>
+        </div>
+      </li>
+      <li class="film">
+        <img src="img/films/20261220-0126.webp" width="904" height="220" alt="Four frames: a stomp, a bounce, an alternate step, a double under in the air" loading="lazy">
+        <div>
+          <p class="when">20 Dec · 01:26 · 61 s · 30 fps · front</p>
+          <table class="spec">
+            <tr><th>Done</th><td>3 stomps, then bounce, alternate steps and double unders mixed</td></tr>
+            <tr><th>Count</th><td>86 of 87 <small>session 5</small></td></tr>
+          </table>
+        </div>
+      </li>
+      <li class="film">
+        <img src="img/films/20261220-0136.webp" width="904" height="220" alt="Four frames: a stomp, a bounce over the rope, an alternate step, a double under in the air" loading="lazy">
+        <div>
+          <p class="when">20 Dec · 01:36 · 88 s · 60 fps · front</p>
+          <table class="spec">
+            <tr><th>Done</th><td>3 stomps, bounce, alternate steps, 5 double unders</td></tr>
+            <tr><th>Count</th><td>106 of 107 <small>session 6 · all 5 doubles found</small></td></tr>
+          </table>
+        </div>
+      </li>
+      <li class="film">
+        <img src="img/films/20261221-2208.webp" width="904" height="220" alt="Four frames: a stomp, a basic bounce, a small step, a front kick" loading="lazy">
+        <div>
+          <p class="when">21 Dec · 22:08 · 52 s · 60 fps · front</p>
+          <table class="spec">
+            <tr><th>Done</th><td>3 stomps, bounce, small low steps, alternating front kicks</td></tr>
+            <tr><th>Count</th><td>29 of ~60 <small>session 8 · kicks not counted yet</small></td></tr>
+          </table>
+        </div>
+      </li>
+      <li class="film">
+        <img src="img/films/20261221-2218.webp" width="904" height="220" alt="Four frames from the side: a small step, a front kick, a basic bounce, a front kick" loading="lazy">
+        <div>
+          <p class="when">21 Dec · 22:18 · 102 s · 60 fps · side</p>
+          <table class="spec">
+            <tr><th>Done</th><td>Small steps, front kicks, basic bounce, front kicks</td></tr>
+            <tr><th>Count</th><td>47 counted <small>real not labelled yet</small></td></tr>
+          </table>
+        </div>
+      </li>
+    </ol>
+    <figcaption><b>Fig. 4</b> Count = jumps the counter found, of the real number (from the video and the rope’s sound). Also filmed: three short side close-ups on 21 Dec, 22:21–22:23, without band data, for photos (Fig. 1, the bounce and front-kick strips).</figcaption>
+  </figure>
+</section>
+
+<section id="jump">
+  <h2><span class="n">5</span>How one jump is measured</h2>
+  <figure>
+    <img src="img/charts/landing.svg" alt="Acceleration around one landing: an airborne dip, then an impact peak" loading="lazy" class="chart">
+    <figcaption><b>Fig. 5</b> One landing seen from the ankle.</figcaption>
+  </figure>
+  <table class="rules">
+    <tr><th>Airborne</th><td>|a| under 0.8 g for 40 ms or more, dipping under 0.5 g</td></tr>
+    <tr><th>Landing</th><td>a peak over 2.5 g right after</td></tr>
+    <tr><th>Set</th><td>3 or more landings on a steady beat</td></tr>
+    <tr><th>Beat</th><td>the rope’s rhythm, ~0.47–0.5 s</td></tr>
+  </table>
+</section>
+
+<section id="skills">
+  <h2><span class="n">6</span>Skills</h2>
+  <p>One ankle sees one foot. Each skill leaves its own pattern in when that foot lands and how much it swings.</p>
+
+  <article class="skill" id="skill-bounce">
+    <header><h3>Basic bounce</h3><span class="tag ok">counted</span></header>
+    <div class="skill-media">
+      <img class="anim" onerror="this.remove()" src="/assets/moves/bounce.webp" alt="Animation: basic bounce" loading="lazy">
+      <img class="strip" src="img/photos/strip-bounce.webp" alt="Video frames: both feet leave and land together" loading="lazy">
+    </div>
+    <p class="how">Both feet together. <b>Measured:</b> one landing every rope turn; each landing is one jump.</p>
+    <img class="chart" src="img/charts/skill-bounce.svg" alt="Band signal during basic bounce" loading="lazy">
+  </article>
+
+  <article class="skill" id="skill-alternate">
+    <header><h3>Alternate foot step</h3><span class="tag part">small steps: in progress</span></header>
+    <div class="skill-media">
+      <img class="strip" src="img/photos/strip-alternate.webp" alt="Video frames: the feet take turns lifting a little" loading="lazy">
+    </div>
+    <p class="how">Small steps in place, feet swap every turn. <b>Measured:</b> the band foot lands every second turn, so each landing is two jumps. Low steps lift the foot for too short a time and still read as moving.</p>
+    <img class="chart" src="img/charts/skill-alternate.svg" alt="Band signal during small alternate steps" loading="lazy">
+  </article>
+
+  <article class="skill" id="skill-frontkick">
+    <header><h3>Front kicks <small>(mummy kicks)</small></h3><span class="tag todo">in progress</span></header>
+    <div class="skill-media">
+      <img class="anim" onerror="this.remove()" src="/assets/moves/mummy.webp" alt="Animation: alternating front kicks" loading="lazy">
+      <img class="strip" src="img/photos/strip-frontkick.webp" alt="Video frames: one leg reaches out in front, then the other" loading="lazy">
+    </div>
+    <p class="how">Hop on one foot, kick the other straight out in front; swap every turn. <b>Measured:</b> the band leg swings at ~600 °/s every second turn. The swing hides the airborne dip, so today’s counter misses these.</p>
+    <img class="chart" src="img/charts/skill-frontkick.svg" alt="Band signal during front kicks: big gyro swings every second turn" loading="lazy">
+  </article>
+
+  <article class="skill" id="skill-double">
+    <header><h3>Double under</h3><span class="tag ok">counted</span></header>
+    <div class="skill-media">
+      <img class="anim" onerror="this.remove()" src="/assets/moves/double.webp" alt="Animation: double under" loading="lazy">
+      <img class="anim" onerror="this.remove()" src="/assets/moves/mixed.webp" alt="Animation: single, single, double" loading="lazy">
+    </div>
+    <p class="how">The rope passes twice in one jump. Done back to back, or as <b>single-single-double</b> (1-1-2). <b>Measured:</b> the landing comes 1.2–1.6 beats after the last one and hits at least 1.6× harder.</p>
+    <img class="chart" src="img/charts/skill-double.svg" alt="Band signal around a double under among singles" loading="lazy">
+  </article>
+</section>
+
+<section id="accuracy">
+  <h2><span class="n">7</span>Accuracy</h2>
+  <figure>
+    <img src="img/charts/accuracy.svg" alt="Counted versus real jumps for each filmed test" loading="lazy" class="chart">
+    <figcaption><b>Fig. 6</b> Counted vs filmed. Walking and stomps count 0.</figcaption>
+  </figure>
+</section>
+
+<section id="app">
+  <h2><span class="n">8</span>The app</h2>
+  <p>A web app installed to the phone’s home screen. Chrome on Android talks to the band over Web Bluetooth; it works offline at the gym. Screens show demo data.</p>
+  <div class="screens">
+    <figure><img src="img/screens/landing-connect.webp" alt="Landing page with Connect band" loading="lazy"><figcaption>Connect</figcaption></figure>
+    <figure><img src="img/screens/today.webp" alt="Today, recording" loading="lazy"><figcaption>Live session</figcaption></figure>
+    <figure><img src="img/screens/today-charts.webp" alt="Speed and rhythm charts" loading="lazy"><figcaption>Speed and rhythm</figcaption></figure>
+    <figure><img src="img/screens/skills.webp" alt="Skills" loading="lazy"><figcaption>Skills</figcaption></figure>
+    <figure><img src="img/screens/profile.webp" alt="Profile and badges" loading="lazy"><figcaption>Badges</figcaption></figure>
+    <figure><img src="img/screens/share.webp" alt="Share image" loading="lazy"><figcaption>Share image</figcaption></figure>
+  </div>
+</section>
+
+<section id="next">
+  <h2><span class="n">9</span>Next</h2>
+  <ul class="next">
+    <li>Count front kicks from the leg swing: two jumps per band-leg kick.</li>
+    <li>Keep small alternate steps in the set once the rope rhythm is known.</li>
+    <li>Film more sets of each skill, then name skills automatically.</li>
+  </ul>
+  <p class="more"><a href="tracker/">Skill tracker →</a></p>
+</section>
+</main>
+
+<footer class="foot">
+  <a href="/">Open Jump</a>
+  <a href="tracker/">Skill tracker</a>
+  <a href="/whw/">What, how, why</a>
+  <a href="https://github.com/rabeeh-ta/jumpband" rel="noopener">Source on GitHub</a>
+</footer>
+</body>
+</html>

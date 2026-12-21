@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jump: skill tracker</title>
+<meta name="description" content="Which of Jump’s 20 skills the counter tracks correctly, and what data each one still needs.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="/assets/icons/icon-192.png">
+<link rel="stylesheet" href="../docs.css">
+<link rel="stylesheet" href="tracker.css">
+</head>
+<body>
+<!-- The 20 skills and their groups follow SKILL_CARDS in app/js/app.js; keep the order table (section 2) and the entries in step. -->
+<header class="masthead">
+  <p class="back"><a href="../">← Jump: how it’s built</a><a href="/whw/">← what, how, why</a></p>
+  <p class="kicker">Skill tracker · December 2026</p>
+  <h1>Skill tracker: teaching the counter every skill</h1>
+  <p class="lede">Which skills the counter tracks correctly, and what data each one still needs. Film a skill, label it, tune the counter, mark it done.</p>
+  <nav class="toc" aria-label="Contents">
+    <a href="#record">1 How to record</a>
+    <a href="#progress">2 Progress</a>
+    <a href="#g-tracked">3 Tracked</a>
+    <a href="#g-beta">4 Beta</a>
+    <a href="#g-soon">5 Coming soon</a>
+    <a href="#g-hard">6 Arm sensor</a>
+  </nav>
+</header>
+
+<main>
+<section id="record">
+  <h2><span class="n">1</span>How to record a skill for the counter</h2>
+  <ol class="steps five">
+    <li>Phone on the floor, filming from the side: whole body and rope in shot, 60&nbsp;fps.</li>
+    <li>Start a session, then stomp 3 times with the band foot, 2&nbsp;s apart.</li>
+    <li>Say the skill’s name out loud.</li>
+    <li>Do the sets: 30–&#8288;60&nbsp;s each, rest between. Say “miss” when the rope catches.</li>
+    <li>Send the session and the video: sharing on in Settings, or download it from History.</li>
+  </ol>
+  <table class="spec">
+    <tr><th>Band</th><td>Right ankle, same spot, strap tight.</td></tr>
+    <tr><th>Pace</th><td>One comfortable set and one fast. One-foot skills: say which foot leads.</td></tr>
+    <tr><th>Contrast set</th><td>1 set of the look-alike right after, named out loud. Each skill lists its own.</td></tr>
+    <tr><th>Front view</th><td>A second phone in front helps side-to-side skills: skier, jumping jacks, cross feet.</td></tr>
+    <tr><th>Done means</th><td>Counted within 2% of the video on 3 filmed sets, and named right.</td></tr>
+    <tr><th>My ticks</th><td>My own notes on each skill. Filled boxes are confirmed; open ones are saved in this browser only. The tags are the real status.</td></tr>
+  </table>
+</section>
+
+<section id="progress">
+  <h2><span class="n">2</span>Progress</h2>
+  <p class="tally"><b>3</b> of 20 counted</p>
+  <div class="cells" aria-hidden="true"><a class="cell done" href="#bounce" title="Basic bounce: counted"></a><a class="cell done" href="#double" title="Double unders: counted"></a><a class="cell done" href="#mixed" title="Singles + double unders: counted"></a><a class="cell prog" href="#alternate" title="Alternate step: filmed, in progress"></a><a class="cell prog" href="#mummy" title="Mummy kicks: filmed, in progress"></a><a class="cell todo" href="#highknees" title="High knees: to film"></a><a class="cell todo" href="#skier" title="Skier: to film"></a><a class="cell todo" href="#bell" title="Bell: to film"></a><a class="cell todo" href="#jacks" title="Jumping jacks: to film"></a><a class="cell todo" href="#crossfeet" title="Cross feet: to film"></a><a class="cell todo" href="#scissors" title="Scissors: to film"></a><a class="cell todo" href="#twist" title="Twist: to film"></a><a class="cell todo" href="#doublebounce" title="Double bounce: to film"></a><a class="cell todo" href="#boxer" title="Boxer skip: to film"></a><a class="cell todo" href="#shuffle" title="Shuffle: to film"></a><a class="cell todo" href="#heeltoe" title="Heel-toe taps: to film"></a><a class="cell todo" href="#singleleg" title="Single-leg hops: to film"></a><a class="cell todo" href="#triple" title="Triple unders: to film"></a><a class="cell arm" href="#crisscross" title="Criss-cross: arm sensor: count check only"></a><a class="cell arm" href="#sideswing" title="Side swing: arm sensor: count check only"></a></div>
+  <ul class="legend">
+    <li><i class="cell done"></i>3 counted</li>
+    <li><i class="cell prog"></i>2 filmed, in progress</li>
+    <li><i class="cell todo"></i>13 to film</li>
+    <li><i class="cell arm"></i>2 arm sensor: count check only</li>
+  </ul>
+  <p class="sub">In the app: 3 tracked · 2 beta · 13 coming soon · 2 need an arm sensor.</p>
+  <table class="plan">
+    <thead><tr><th>#</th><th>Skill</th><th>Status</th><th>Filmed</th><th>Next</th></tr></thead>
+    <tbody>
+      <tr class="is-done">
+        <td class="o">✓</td>
+        <td class="k"><a href="#bounce">Basic bounce</a></td>
+        <td class="t"><span class="tag ok">tracked</span></td>
+        <td class="f">Sessions 3, 5, 6</td>
+        <td class="x">Nothing: it’s the baseline</td>
+      </tr>
+      <tr class="is-done">
+        <td class="o">✓</td>
+        <td class="k"><a href="#mixed">Singles + double unders</a></td>
+        <td class="t"><span class="tag ok">tracked</span></td>
+        <td class="f">Sessions 5, 6</td>
+        <td class="x">Nothing</td>
+      </tr>
+      <tr>
+        <td class="o">01</td>
+        <td class="k"><a href="#alternate">Alternate step</a></td>
+        <td class="t"><span class="tag part">beta</span></td>
+        <td class="f">Session 5 (big steps); 21 Dec (small steps, front + side)</td>
+        <td class="x">3 small-step sets + 60&nbsp;s walking</td>
+      </tr>
+      <tr>
+        <td class="o">02</td>
+        <td class="k"><a href="#mummy">Mummy kicks</a></td>
+        <td class="t"><span class="tag todo">coming soon</span></td>
+        <td class="f">21 Dec, about 22 kicks</td>
+        <td class="x">3 × 30&nbsp;s, each foot first once</td>
+      </tr>
+      <tr>
+        <td class="o">03</td>
+        <td class="k"><a href="#highknees">High knees</a></td>
+        <td class="t"><span class="tag part">beta</span></td>
+        <td class="f none">None</td>
+        <td class="x">3 sets + 1 alternate step</td>
+      </tr>
+      <tr class="is-done">
+        <td class="o">04</td>
+        <td class="k"><a href="#double">Double unders</a></td>
+        <td class="t"><span class="tag ok">tracked</span></td>
+        <td class="f">Sessions 5, 6, among singles</td>
+        <td class="x">3 sets of only doubles</td>
+      </tr>
+      <tr>
+        <td class="o">05</td>
+        <td class="k"><a href="#boxer">Boxer skip</a></td>
+        <td class="t"><span class="tag todo">coming soon</span></td>
+        <td class="f none">None</td>
+        <td class="x">3 sets + 1 alternate step</td>
+      </tr>
+      <tr>
+        <td class="o">06</td>
+        <td class="k"><a href="#skier">Skier</a></td>
+        <td class="t"><span class="tag todo">coming soon</span></td>
+        <td class="f none">None</td>
+        <td class="x">3 sets + 1 jumping jacks</td>
+      </tr>
+      <tr>
+        <td class="o">07</td>
+        <td class="k"><a href="#jacks">Jumping jacks</a></td>
+        <td class="t"><span class="tag todo">coming soon</span></td>
+        <td class="f none">None</td>
+        <td class="x">3 sets + 1 skier</td>
+      </tr>
+      <tr>
+        <td class="o">08</td>
+        <td class="k"><a href="#doublebounce">Double bounce</a></td>
+        <td class="t"><span class="tag todo">coming soon</span></td>
+        <td class="f none">None</td>
+        <td class="x">3 slow sets + 1 basic bounce</td>
+      </tr>
+      <tr>
+        <td class="o">09</td>
+        <td class="k"><a href="#bell">Bell</a></td>
+        <td class="t"><span class="tag todo">coming soon</span></td>
+        <td class="f none">None</td>
+        <td class="x">3 sets + 1 scissors</td>
+      </tr>
+      <tr>
+        <td class="o">10</td>
+        <td class="k"><a href="#scissors">Scissors</a></td>
+        <td class="t"><span class="tag todo">coming soon</span></td>
+        <td class="f none">None</td>
+        <td class="x">3 sets + 1 bell</td>
+      </tr>
+      <tr>
+        <td class="o">11</td>
+        <td class="k"><a href="#twist">Twist</a></td>
+        <td class="t"><span class="tag todo">coming soon</span></td>
+        <td class="f none">None</td>
+        <td class="x">3 sets: full and half twist</td>
+      </tr>
+      <tr>
+        <td class="o">12</td>
+        <td class="k"><a href="#shuffle">Shuffle</a></td>
+        <td class="t"><span class="tag todo">coming soon</span></td>
+        <td class="f none">None</td>
+        <td class="x">3 sets + 1 alternate step</td>
+      </tr>
+      <tr>
+        <td class="o">13</td>
+        <td class="k"><a href="#heeltoe">Heel-toe taps</a></td>
+        <td class="t"><span class="tag todo">coming soon</span></td>
+        <td class="f none">None</td>
+        <td class="x">3 sets + 1 scissors</td>
+      </tr>
+      <tr>
+        <td class="o">14</td>
+        <td class="k"><a href="#crossfeet">Cross feet</a></td>
+        <td class="t"><span class="tag todo">coming soon</span></td>
+        <td class="f none">None</td>
+        <td class="x">3 sets + 1 jumping jacks</td>
+      </tr>
+      <tr>
+        <td class="o">15</td>
+        <td class="k"><a href="#singleleg">Single-leg hops</a></td>
+        <td class="t"><span class="tag todo">coming soon</span></td>
+        <td class="f none">None</td>
+        <td class="x">2 + 2 sets, say the leg</td>
+      </tr>
+      <tr>
+        <td class="o">16</td>
+        <td class="k"><a href="#triple">Triple unders</a></td>
+        <td class="t"><span class="tag todo">coming soon</span></td>
+        <td class="f none">None</td>
+        <td class="x">Once doubles are steady</td>
+      </tr>
+      <tr>
+        <td class="o">17</td>
+        <td class="k"><a href="#sideswing">Side swing</a></td>
+        <td class="t"><span class="tag arm">arm sensor</span></td>
+        <td class="f none">None</td>
+        <td class="x">3 sets + 1 swing, then jump</td>
+      </tr>
+      <tr>
+        <td class="o">18</td>
+        <td class="k"><a href="#crisscross">Criss-cross</a></td>
+        <td class="t"><span class="tag arm">arm sensor</span></td>
+        <td class="f none">None</td>
+        <td class="x">2 sets: check the count</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="note">The order: the most-used step and the kicks already filmed come first, then high knees in the same session, since all three land on every second turn. Look-alikes are each other’s contrast set, so film them together: skier, jacks and cross feet; bell, scissors and heel-toe taps.</p>
+</section>
+
+<section id="g-tracked">
+  <h2><span class="n">3</span>Tracked</h2>
+  <p class="sub">Counted and named in sessions. 3 skills.</p>
+  
+  <article class="skill entry" id="bounce">
+    <header><h3><span class="ord">✓</span><span class="nm">Basic bounce</span></h3><span class="tag ok">tracked</span></header>
+    <p class="how">Both feet together, small hops, one rope pass per jump.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>1 set × 30&nbsp;s at the start of every session: it’s the contrast set for every other skill. Still useful: 1 fast set, about 150 a minute.</dd>
+      <dt>Band should see</dt><dd>A light moment in the air (under 0.5&nbsp;g), then a landing over 2.5&nbsp;g, on every rope turn. 1 landing = 1 jump.</dd>
+      <dt>Done so far</dt><dd>Filmed and labelled several times. 22 of 22 on a slow set (session 3); 86 of 87 (session 5) and 106 of 107 (session 6) in mixed sessions.</dd>
+      <dt>Done when</dt><dd>Done. Re-check it on every filmed session as the counter changes.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label class="fixed" title="Confirmed"><input type="checkbox" checked disabled> filmed</label><label class="fixed" title="Confirmed"><input type="checkbox" checked disabled> labelled</label><label class="fixed" title="Confirmed"><input type="checkbox" checked disabled> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="double">
+    <header><h3><span class="ord">04</span><span class="nm">Double unders</span></h3><span class="tag ok">tracked</span></header>
+    <p class="how">One higher jump while the rope passes twice.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets of as many double unders in a row as you can; singles between them are fine. Say “miss” when the rope catches. Contrast: 1 set of high single jumps, one rope pass each.</dd>
+      <dt>Band should see</dt><dd>A landing 1.2–&#8288;1.6 beats after the last one, at least 1.6× harder than the set’s usual. A set of only doubles has no single beat to compare with: that case is untested.</dd>
+      <dt>Done so far</dt><dd>Counted. Filmed among singles in sessions 5 and 6; all 5 double unders in session 6 found at the right jumps.</dd>
+      <dt>Done when</dt><dd>A set of only doubles counts within 2% and is named Double unders; high singles stay singles.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label class="fixed" title="Confirmed"><input type="checkbox" checked disabled> filmed</label><label class="fixed" title="Confirmed"><input type="checkbox" checked disabled> labelled</label><label class="fixed" title="Confirmed"><input type="checkbox" checked disabled> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="mixed">
+    <header><h3><span class="ord">✓</span><span class="nm">Singles + double unders <small>(1‑1‑2)</small></span></h3><span class="tag ok">tracked</span></header>
+    <p class="how">The “one, one, one, DOUBLE” rhythm: singles with double unders mixed in.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>Covered by sessions 5 and 6. Still useful: 1 set of 1‑1‑2 at a fast pace.</dd>
+      <dt>Band should see</dt><dd>Each landing is checked against the set’s beat: on time is a single, late and hard is a double under.</dd>
+      <dt>Done so far</dt><dd>86 of 87 (session 5) and 106 of 107 (session 6), with all 5 double unders in session 6 found.</dd>
+      <dt>Done when</dt><dd>Done.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label class="fixed" title="Confirmed"><input type="checkbox" checked disabled> filmed</label><label class="fixed" title="Confirmed"><input type="checkbox" checked disabled> labelled</label><label class="fixed" title="Confirmed"><input type="checkbox" checked disabled> counted</label></dd>
+    </dl>
+  </article>
+</section>
+
+<section id="g-beta">
+  <h2><span class="n">4</span>Beta</h2>
+  <p class="sub">Counted, still learning to name them. 2 skills.</p>
+  
+  <article class="skill entry" id="alternate">
+    <header><h3><span class="ord">01</span><span class="nm">Alternate step</span></h3><span class="tag part">beta</span></header>
+    <p class="how">Jogging step: feet take turns, one foot per rope turn.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets × 30&nbsp;s of small, low steps, the way you usually do them: comfortable, fast, comfortable. Say which foot leads. Then 60&nbsp;s of walking around and the 3 stomps: the fix must keep both at 0. Contrast: 1 set of big steps.</dd>
+      <dt>Band should see</dt><dd>The band foot lands every second turn, so each landing is 2 jumps. Small steps lift it only 110–&#8288;265&nbsp;ms, but |a| still dips to 0.25–&#8288;0.40&nbsp;g; walking stays above 0.5&nbsp;g.</dd>
+      <dt>Done so far</dt><dd>Big steps counted (session 5, foot up 225–&#8288;330&nbsp;ms). Small steps filmed 21 Dec, front and side view: counted 0. The foot is up under the 200&nbsp;ms gate, so they read as moving.</dd>
+      <dt>Done when</dt><dd>Small steps count within 2% on 3 filmed sets; walking and stomps still count 0.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label class="fixed" title="Confirmed"><input type="checkbox" checked disabled> filmed</label><label class="fixed" title="Confirmed"><input type="checkbox" checked disabled> labelled</label><label><input type="checkbox" name="alternate:counted"> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="highknees">
+    <header><h3><span class="ord">03</span><span class="nm">High knees</span></h3><span class="tag part">beta</span></header>
+    <p class="how">An alternate step with the knee driven up before each landing.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets × 30&nbsp;s, one comfortable and one fast; say which knee goes up first. Contrast: 1 set of alternate step right after. Film it in the same session as the alternate step.</dd>
+      <dt>Band should see</dt><dd>Lands like an alternate step, every second turn, but the band leg swings far more before each landing: hundreds of °/s.</dd>
+      <dt>Done so far</dt><dd>Nothing filmed. It counts like an alternate step (2 jumps per landing) and is named one.</dd>
+      <dt>Done when</dt><dd>Counts within 2% on 3 sets and is named High knees, not Alternate step.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="highknees:filmed"> filmed</label><label><input type="checkbox" name="highknees:labelled"> labelled</label><label><input type="checkbox" name="highknees:counted"> counted</label></dd>
+    </dl>
+  </article>
+</section>
+
+<section id="g-soon">
+  <h2><span class="n">5</span>Coming soon</h2>
+  <p class="sub">Filmed sets will teach the counter these. 13 skills.</p>
+  
+  <article class="skill entry" id="skier">
+    <header><h3><span class="ord">06</span><span class="nm">Skier</span></h3><span class="tag todo">coming soon</span></header>
+    <p class="how">Feet together, hopping side to side.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets × 30&nbsp;s, one comfortable and one fast. Add a front view if you can. Contrast: 1 set of jumping jacks.</dd>
+      <dt>Band should see</dt><dd>A bounce’s flight and landing every turn, plus a sideways push that flips each turn. The leg stays upright: no tilt.</dd>
+      <dt>Done so far</dt><dd>Nothing yet. Counts as a basic bounce.</dd>
+      <dt>Done when</dt><dd>Counts within 2% on 3 sets; named Skier, not Jumping jacks or Basic bounce.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="skier:filmed"> filmed</label><label><input type="checkbox" name="skier:labelled"> labelled</label><label><input type="checkbox" name="skier:counted"> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="bell">
+    <header><h3><span class="ord">09</span><span class="nm">Bell</span></h3><span class="tag todo">coming soon</span></header>
+    <p class="how">Feet together, hopping forward and back over an imaginary line.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets × 30&nbsp;s, one at a comfortable pace and one fast. Contrast: 1 set of scissors.</dd>
+      <dt>Band should see</dt><dd>Forward and back pushes that flip every turn, with no change in foot angle.</dd>
+      <dt>Done so far</dt><dd>Nothing yet. Counts as a basic bounce.</dd>
+      <dt>Done when</dt><dd>Counts within 2% on 3 sets; named Bell, not Scissors or Basic bounce.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="bell:filmed"> filmed</label><label><input type="checkbox" name="bell:labelled"> labelled</label><label><input type="checkbox" name="bell:counted"> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="jacks">
+    <header><h3><span class="ord">07</span><span class="nm">Jumping jacks</span></h3><span class="tag todo">coming soon</span></header>
+    <p class="how">Feet apart, feet together (side straddle).</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets × 30&nbsp;s, one comfortable and one fast. A front view helps. Contrast: 1 set of skier, in the same session.</dd>
+      <dt>Band should see</dt><dd>Like a bounce, but the band leg tilts out and back every turn. Skier moves sideways without the tilt.</dd>
+      <dt>Done so far</dt><dd>Nothing yet. Counts as a basic bounce.</dd>
+      <dt>Done when</dt><dd>Counts within 2% on 3 sets; named Jumping jacks, not Skier.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="jacks:filmed"> filmed</label><label><input type="checkbox" name="jacks:labelled"> labelled</label><label><input type="checkbox" name="jacks:counted"> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="crossfeet">
+    <header><h3><span class="ord">14</span><span class="nm">Cross feet</span></h3><span class="tag todo">coming soon</span></header>
+    <p class="how">Like jumping jacks, but the feet cross instead of closing. Switch which foot is in front.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets × 30&nbsp;s; say which foot crosses in front first. A front view helps. Contrast: 1 set of jumping jacks.</dd>
+      <dt>Band should see</dt><dd>Side to side like jacks, with the band foot in front on one cross and behind on the next.</dd>
+      <dt>Done so far</dt><dd>Nothing yet.</dd>
+      <dt>Done when</dt><dd>Counts within 2% on 3 sets; named Cross feet, not Jumping jacks.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="crossfeet:filmed"> filmed</label><label><input type="checkbox" name="crossfeet:labelled"> labelled</label><label><input type="checkbox" name="crossfeet:counted"> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="scissors">
+    <header><h3><span class="ord">10</span><span class="nm">Scissors</span></h3><span class="tag todo">coming soon</span></header>
+    <p class="how">Land with one foot forward and one back, then switch them on the next jump.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets × 30&nbsp;s, one comfortable and one fast, switching feet every jump. Contrast: 1 set of bell.</dd>
+      <dt>Band should see</dt><dd>A landing every turn, with the shin tilting one way, then the other, as the feet swap. Bell has no tilt; heel-toe taps land unevenly.</dd>
+      <dt>Done so far</dt><dd>Nothing yet.</dd>
+      <dt>Done when</dt><dd>Counts within 2% on 3 sets; named Scissors, not Bell or Heel-toe taps.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="scissors:filmed"> filmed</label><label><input type="checkbox" name="scissors:labelled"> labelled</label><label><input type="checkbox" name="scissors:counted"> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="twist">
+    <header><h3><span class="ord">11</span><span class="nm">Twist</span></h3><span class="tag todo">coming soon</span></header>
+    <p class="how">Feet together, hips turn so the toes point left, then right, on each jump.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets × 30&nbsp;s: full twist (left, right) and half twist (left, front, right, front); say which. Contrast: 1 set of basic bounce.</dd>
+      <dt>Band should see</dt><dd>The shin twists around its long axis on every jump: about 120° in a full twist, 60° in a half. No other skill does that.</dd>
+      <dt>Done so far</dt><dd>Nothing yet. Counts as a basic bounce.</dd>
+      <dt>Done when</dt><dd>Counts within 2% on 3 sets; named Twist.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="twist:filmed"> filmed</label><label><input type="checkbox" name="twist:labelled"> labelled</label><label><input type="checkbox" name="twist:counted"> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="doublebounce">
+    <header><h3><span class="ord">08</span><span class="nm">Double bounce</span></h3><span class="tag todo">coming soon</span></header>
+    <p class="how">Two small hops for each slow rope pass: one over the rope, one while it’s overhead.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets × 30&nbsp;s with a slow rope. Say the name, so it isn’t labelled a basic bounce. Contrast: 1 set of basic bounce at the same slow rope.</dd>
+      <dt>Band should see</dt><dd>Two landings per slow rope turn: a jump, then a smaller rebound. Today that may read as a fast bounce and count each turn twice.</dd>
+      <dt>Done so far</dt><dd>Nothing yet.</dd>
+      <dt>Done when</dt><dd>Counts 1 jump per rope turn, within 2%, on 3 sets.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="doublebounce:filmed"> filmed</label><label><input type="checkbox" name="doublebounce:labelled"> labelled</label><label><input type="checkbox" name="doublebounce:counted"> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="boxer">
+    <header><h3><span class="ord">05</span><span class="nm">Boxer skip</span></h3><span class="tag todo">coming soon</span></header>
+    <p class="how">Weight shifts side to side with a tiny double bounce.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets × 30&nbsp;s: one switching feet every turn, one switching every few turns (say how many). Contrast: 1 set of alternate step.</dd>
+      <dt>Band should see</dt><dd>A landing every turn, hard on the loaded foot and soft on the tap. The heavy, light pattern tells it from an alternate step.</dd>
+      <dt>Done so far</dt><dd>Nothing yet.</dd>
+      <dt>Done when</dt><dd>Counts within 2% on 3 sets; named Boxer skip, not Alternate step.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="boxer:filmed"> filmed</label><label><input type="checkbox" name="boxer:labelled"> labelled</label><label><input type="checkbox" name="boxer:counted"> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="shuffle">
+    <header><h3><span class="ord">12</span><span class="nm">Shuffle</span></h3><span class="tag todo">coming soon</span></header>
+    <p class="how">Alternating hops with the free foot pushed forward. Names vary.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets × 30&nbsp;s, one comfortable and one fast; say which foot leads. If the first video shows straight-leg kicks, it’s Mummy kicks and the two merge. Contrast: 1 set of alternate step.</dd>
+      <dt>Band should see</dt><dd>Like an alternate step, plus a forward kick at the ankle every second turn and some hip twist.</dd>
+      <dt>Done so far</dt><dd>Nothing yet.</dd>
+      <dt>Done when</dt><dd>Counts within 2% on 3 sets; named Shuffle, not Alternate step or High knees.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="shuffle:filmed"> filmed</label><label><input type="checkbox" name="shuffle:labelled"> labelled</label><label><input type="checkbox" name="shuffle:counted"> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="mummy">
+    <header><h3><span class="ord">02</span><span class="nm">Mummy kicks <small>(front kicks)</small></span></h3><span class="tag todo">coming soon</span></header>
+    <p class="how">Feet take turns kicking straight out in front, legs stiff and low.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets × 30&nbsp;s, one comfortable and one fast, starting once on each foot. Contrast: 1 set of alternate step, the same rhythm without the kick.</dd>
+      <dt>Band should see</dt><dd>The band leg swings at ~600&nbsp;°/s every second turn, but |a| never goes light, so today’s landings are rejected. Planned fix: count each band-leg kick swing as 2 jumps.</dd>
+      <dt>Done so far</dt><dd>Filmed and labelled 21 Dec, about 22 kicks. Counted 0.</dd>
+      <dt>Done when</dt><dd>Counts within 2% on 3 sets; alternate steps and walking count as before.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label class="fixed" title="Confirmed"><input type="checkbox" checked disabled> filmed</label><label class="fixed" title="Confirmed"><input type="checkbox" checked disabled> labelled</label><label><input type="checkbox" name="mummy:counted"> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="heeltoe">
+    <header><h3><span class="ord">13</span><span class="nm">Heel-toe taps</span></h3><span class="tag todo">coming soon</span></header>
+    <p class="how">Hop on one foot while the other taps its heel in front, then its toe behind. Then switch feet.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets × 30&nbsp;s, starting once on each foot. Say so if you only tap heels. Contrast: 1 set of scissors.</dd>
+      <dt>Band should see</dt><dd>Strong hops and light taps take turns while the foot reaches forward or back. Scissors look alike but land evenly.</dd>
+      <dt>Done so far</dt><dd>Nothing yet.</dd>
+      <dt>Done when</dt><dd>Counts within 2% on 3 sets; named Heel-toe taps, not Scissors or Mummy kicks.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="heeltoe:filmed"> filmed</label><label><input type="checkbox" name="heeltoe:labelled"> labelled</label><label><input type="checkbox" name="heeltoe:counted"> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="singleleg">
+    <header><h3><span class="ord">15</span><span class="nm">Single-leg hops</span></h3><span class="tag todo">coming soon</span></header>
+    <p class="how">Hop on one foot with the other lifted behind you. Switch legs halfway.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>2 sets × 30&nbsp;s on the band leg (right) and 2 on the other leg; say which leg each time. Contrast: 1 set of basic bounce.</dd>
+      <dt>Band should see</dt><dd>Band leg: a landing every turn, with longer ground contact than a bounce (0.26–&#8288;0.28&nbsp;s vs 0.22&nbsp;s). Other leg: the band just hangs, which looks like rest.</dd>
+      <dt>Done so far</dt><dd>Nothing yet.</dd>
+      <dt>Done when</dt><dd>Band-leg sets count within 2% and are named Single-leg hops. Other-leg sets: the band can’t see those landings.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="singleleg:filmed"> filmed</label><label><input type="checkbox" name="singleleg:labelled"> labelled</label><label><input type="checkbox" name="singleleg:counted"> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="triple">
+    <header><h3><span class="ord">16</span><span class="nm">Triple unders <small>(advanced)</small></span></h3><span class="tag todo">coming soon</span></header>
+    <p class="how">Three rope passes in one big jump. Get double unders steady first.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets of as many as you can; singles between them are fine. Say “miss” when the rope catches. Contrast: 1 set of your biggest double unders.</dd>
+      <dt>Band should see</dt><dd>The longest time in the air of any skill, about 0.35&nbsp;s, but a big double under comes close (0.28–&#8288;0.33&nbsp;s), and the band can’t count rope passes.</dd>
+      <dt>Done so far</dt><dd>Nothing yet. May count as a double under.</dd>
+      <dt>Done when</dt><dd>Named Triple unders, not Double unders, on 3 sets; 1 jump each.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="triple:filmed"> filmed</label><label><input type="checkbox" name="triple:labelled"> labelled</label><label><input type="checkbox" name="triple:counted"> counted</label></dd>
+    </dl>
+  </article>
+</section>
+
+<section id="g-hard">
+  <h2><span class="n">6</span>Needs an arm sensor</h2>
+  <p class="sub">One ankle band can’t see the arms. 2 skills.</p>
+  <p class="note">The difference is all in the arms. Film them only to check they don’t break the jump count.</p>
+  <article class="skill entry" id="crisscross">
+    <header><h3><span class="ord">18</span><span class="nm">Criss-cross</span></h3><span class="tag arm">needs arm sensor</span></header>
+    <p class="how">Arms cross in front as the rope comes over; the feet do a basic bounce.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>2 sets × 30&nbsp;s of criss-cross, then 1 set of basic bounce. Not to learn the name: to check that crosses keep counting as basic bounces.</dd>
+      <dt>Band should see</dt><dd>Nothing new: the feet do a basic bounce, and the band only feels its own foot. Naming it needs a sensor on the wrist.</dd>
+      <dt>Done so far</dt><dd>Nothing yet.</dd>
+      <dt>Done when</dt><dd>Crosses count within 2%, as basic bounce. The name waits for an arm sensor.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="crisscross:filmed"> filmed</label><label><input type="checkbox" name="crisscross:labelled"> labelled</label><label><input type="checkbox" name="crisscross:counted"> counted</label></dd>
+    </dl>
+  </article>
+
+  <article class="skill entry" id="sideswing">
+    <header><h3><span class="ord">17</span><span class="nm">Side swing</span></h3><span class="tag arm">needs arm sensor</span></header>
+    <p class="how">Swing the rope beside you instead of jumping it, for active rest.</p>
+    <dl class="rec">
+      <dt>Data needed</dt><dd>3 sets × 30&nbsp;s with your feet still, plus 1 set of side swing, then jump. It checks that side swings stay out of the count.</dd>
+      <dt>Band should see</dt><dd>No time in the air, so no landings. One ankle can’t tell a side swing from standing.</dd>
+      <dt>Done so far</dt><dd>Nothing yet.</dd>
+      <dt>Done when</dt><dd>Side swings count 0; the jumps after them count as usual.</dd>
+      <dt>My ticks</dt><dd class="ticks"><label><input type="checkbox" name="sideswing:filmed"> filmed</label><label><input type="checkbox" name="sideswing:labelled"> labelled</label><label><input type="checkbox" name="sideswing:counted"> counted</label></dd>
+    </dl>
+  </article>
+</section>
+</main>
+
+<footer class="foot">
+  <a href="../">How it’s built</a>
+  <a href="/whw/">What, how, why</a>
+  <a href="/">Open Jump</a>
+</footer>
+<script>
+// My ticks: one localStorage key, { "skier:filmed": 1, ... }. Only my notes: the page's tags are the status.
+// The key keeps its first name so ticks already saved in this browser survive.
+(() => {
+  const KEY = 'jump.training.ticks';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+  document.querySelectorAll('.ticks input[name]').forEach((box) => {
+    box.checked = !!saved[box.name];
+    box.addEventListener('change', () => {
+      if (box.checked) saved[box.name] = 1; else delete saved[box.name];
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {}
+    });
+  });
+})();
+</script>
+</body>
+</html>

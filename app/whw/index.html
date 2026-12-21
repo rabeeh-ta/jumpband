@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jump: what, how, why</title>
+<meta name="description" content="jump, a jump rope tracker i built: what it is, how i built it, and why.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="/assets/icons/icon-192.png">
+<link rel="stylesheet" href="whw.css">
+</head>
+<body class="a">
+<!-- My /whw page for this project: what, how, why. Plain text in my own voice: edit the copy right here. -->
+<header class="top">
+  <p class="kicker">what · how · why</p>
+  <h1>jump</h1>
+</header>
+
+<main class="cols">
+<section id="what">
+  <h2><span class="key">what</span> is jump?</h2>
+  <div>
+    <p>jump is for people who jump rope and like their numbers. maybe it’s most of your workout, or maybe you just picked it up and want to level up your skills.</p>
+    <p>it’s a tiny motion sensor on one ankle and a web app on your phone. it counts your jumps, your speed, and how much of the session you actually spent jumping.</p>
+    <h3>what it tracks today</h3>
+    <dl class="status">
+      <dt>counted</dt><dd>basic bounce, double unders, singles + double unders</dd>
+      <dt>learning</dt><dd>alternate step, mummy kicks</dd>
+      <dt>next</dt><dd><a href="/docs/tracker/">15 more skills on the tracker</a></dd>
+    </dl>
+    <figure class="pics">
+      <img src="/docs/img/photos/band.webp" width="1200" height="908" alt="The band strapped to the outside of the right ankle">
+      <img src="/docs/img/screens/share.webp" width="640" height="800" alt="A share image from the app">
+      <figcaption>the band on my ankle, and a share image from the app.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="how">
+  <h2><span class="key">how</span> is it built?</h2>
+  <div>
+    <ol class="steps">
+      <li>a motion sensor on my right ankle feels every landing, 200 times a second.</li>
+      <li>it sends that over Bluetooth to a web app on my phone. the counting happens there.</li>
+      <li>i filmed my sessions, synced each video with 3 stomps, and tuned the counter until it matched the footage.</li>
+      <li>a small Go server on a VPS backs up sessions, only if you sign in.</li>
+    </ol>
+    <h3>a few choices</h3>
+    <ul class="lines">
+      <li>one band, on one ankle. it feels every landing and stays out of the rope’s way. it can’t see my arms. that’s the trade.</li>
+      <li>a web app, not an app store app. it installs from a link and talks to the band over Bluetooth in Chrome on Android. an APK may come later.</li>
+      <li>the phone keeps the data. it works offline at the gym. signing in is optional, and signed out, nothing leaves the phone.</li>
+      <li>everything is filmed. a count is trusted only when the video proves it.</li>
+      <li>the counter lives in the app, not on the band. so i can retune it without reflashing anything.</li>
+    </ul>
+    <p class="go"><a href="/docs/">full technical notes →</a><a href="/docs/tracker/">skill tracker →</a></p>
+  </div>
+</section>
+
+<section id="why">
+  <h2><span class="key">why</span> did i build it?</h2>
+  <div>
+    <ul class="lines">
+      <li>i started jumping rope in 2020, during corona, like everyone. then i stopped.</li>
+      <li>five years later i got bored of everything else at the gym, picked the rope back up, and started learning skills.</li>
+      <li>i’m not a pro jumper. i just jump rope at the gym.</li>
+      <li>and i wanted to track it in a cool way.</li>
+      <li>i had the idea back in 2020, but i didn’t know embedded programming, so it stayed an idea.</li>
+      <li>so this time i built it.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<nav class="links" aria-label="Links">
+  <h3>links</h3>
+  <ul>
+    <li><a href="/">open the app</a></li>
+    <li><a href="/docs/">technical notes</a></li>
+    <li><a href="/docs/tracker/">skill tracker</a></li>
+    <li><a href="https://github.com/rabeeh-ta/jumpband" rel="noopener">source code</a><small>github.com/rabeeh-ta/jumpband</small></li>
+    <li><a href="https://rabeeta.xyz" rel="noopener">my other projects</a><small>rabeeta.xyz</small></li>
+  </ul>
+</nav>
+</body>
+</html>

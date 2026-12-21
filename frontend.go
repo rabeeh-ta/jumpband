@@ -27,6 +27,16 @@ func frontend(files embed.FS) http.Handler {
 			return
 		}
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+		// A folder with its own index.html (/docs/, /docs/tracker/, /whw/) is served as a page of its own.
+		if st, err := fs.Stat(root, name); name != "" && err == nil && st.IsDir() {
+			if _, err := fs.Stat(root, path.Join(name, "index.html")); err == nil {
+				if !strings.HasSuffix(r.URL.Path, "/") {
+					http.Redirect(w, r, r.URL.Path+"/", http.StatusMovedPermanently)
+					return
+				}
+				name = path.Join(name, "index.html")
+			}
+		}
 		if st, err := fs.Stat(root, name); name == "" || err != nil || st.IsDir() {
 			// A missing file (an image not drawn yet, say) is a 404, so the page's fallback runs
 			// at once. Only extensionless paths are app routes that get the page itself.

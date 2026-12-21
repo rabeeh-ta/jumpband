@@ -112,7 +112,7 @@
   --bg: #f8f2e4;
   --ink: #1b1a17;
   --ink-2: #4a463d;
-  --muted: #716a5a;
+  --muted: #6c6555; /* AA (4.5:1) on --fill tiles in every light palette */
   --on-c: #1b1a17; /* text on palette fills */
   --on-ink: #f8f2e4; /* text on ink fills */
   --surface: color-mix(in srgb, #fff 60%, var(--bg));
@@ -774,6 +774,7 @@ button:disabled,
   white-space: nowrap;
 }
 .pill svg {
+  flex-shrink: 0; /* a long label must not squeeze the icon away */
   width: 18px;
   height: 18px;
   margin-left: calc(var(--s-1) * -1);
@@ -885,20 +886,78 @@ html:has(dialog.share-sheet[open]) {
 .share-sheet h3 {
   margin: 0;
 }
+/* the share images side by side: swipe sideways, one snaps into view at a time */
+.share-carousel {
+  display: flex;
+  gap: var(--s-3);
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: 14px;
+}
+.share-carousel::-webkit-scrollbar {
+  display: none;
+}
 .share-preview {
   display: block;
+  flex: 0 0 100%;
   width: 100%;
   max-height: 58dvh;
   object-fit: contain;
   border-radius: 14px;
-  box-shadow: 0 0 0 1px var(--hairline);
+  outline: 1px solid var(--hairline);
+  outline-offset: -1px;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  -webkit-user-drag: none;
+}
+/* where you are in the carousel; each dot is a full-height tap target that jumps to its image */
+.share-dots {
+  display: flex;
+  justify-content: center;
+  margin-block: calc(-1 * var(--s-3));
+}
+.share-dots button {
+  position: relative;
+  min-width: var(--tap); /* 44 px wide to tap; the dot drawn inside stays small */
+  height: var(--tap);
+}
+.share-dots button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: var(--r-pill);
+  background: var(--fill-strong);
+  transform: translate(-50%, -50%);
+  transition: width var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease);
+}
+.share-dots button[aria-current='true']::before {
+  width: 22px;
+  background: var(--ink);
 }
 .share-sheet .btn-grid {
   margin: 0;
 }
+/* Two pills side by side in a sheet (share, what's new). At 360 px an equal half is about 144 px, too
+   narrow for "Share 4 images" with its icon: with less side padding, a label that doesn't fit its half
+   takes the width it needs and the other pill the rest; where both fit, the halves stay equal. */
+.share-sheet .btn-grid {
+  grid-template-columns: repeat(2, minmax(min-content, 1fr));
+}
+.share-sheet .btn-grid .pill {
+  padding-inline: var(--s-3);
+}
+/* 44 px tall to tap; the negative margins keep the text where 8 px of padding put it */
 .sheet-link {
   justify-self: center;
-  padding: var(--s-2);
+  min-height: var(--tap);
+  margin-block: calc((var(--s-2) * 2 + 1.3em - var(--tap)) / 2);
+  padding: 0 var(--s-2);
   border: 0;
   background: none;
   color: var(--muted);
@@ -1134,6 +1193,10 @@ html:has(dialog.share-sheet[open]) {
   border-radius: var(--r-tile);
   background: color-mix(in srgb, var(--art-bg) 82%, var(--surface));
   --fig-disc: transparent;
+}
+.skill-art picture,
+.art picture {
+  display: contents; /* an animated move: its <img> sizes like a sprite */
 }
 .skill-art img,
 .art img {
@@ -2292,7 +2355,7 @@ input[type='range']::-moz-range-thumb {
 .badge.locked b {
   color: var(--muted);
 }
-/* medal illustration (assets/badges/<id>.png) instead of the icon circle, when the file exists */
+/* medal illustration (assets/badges/<id>.webp) instead of the icon circle, when the file exists */
 .badge .medal.has-art {
   width: 72px;
   height: 72px;
@@ -2567,6 +2630,222 @@ input[type='range']::-moz-range-thumb {
 }
 @media (prefers-reduced-motion: reduce) {
   .tech summary::after {
+    transition: none;
+  }
+}
+
+/* ---------- what's new (release notes sheet, js/whatsnew.js) ---------- */
+.news-sheet {
+  overscroll-behavior: contain;
+}
+.news-sheet .sheet-body {
+  gap: var(--s-4);
+}
+.news-kicker {
+  margin: 0;
+  font-size: var(--t-small, 13px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.news-art {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--s-2);
+}
+.news-art figure {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+.news-art img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #f8f2e4;
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+.news-art figcaption {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--ink-2);
+}
+.news-sheet h3 {
+  font-size: var(--t-h2);
+  font-weight: 700;
+  letter-spacing: var(--track-title);
+  line-height: 1.2;
+}
+.news-list {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.news-list li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: var(--s-3);
+  align-items: start;
+}
+.news-txt {
+  grid-column: 2;
+  min-width: 0;
+}
+.news-list b {
+  display: block;
+  font-weight: 700;
+}
+.news-list span:not(.news-ic) {
+  display: block;
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+.news-ic {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--fill);
+}
+.news-ic svg {
+  width: 18px;
+  height: 18px;
+}
+.news-older {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.news-sheet .btn-grid {
+  margin: 0;
+}
+.news-sheet a.pill {
+  text-decoration: none;
+}
+
+/* ---------- history by day: day cards, a day's page, its sessions (js/app.js dayView) ---------- */
+/* a session's start time in the row circle, with AM / PM under it where the phone uses one */
+.hist-date.time b {
+  font-size: var(--t-label);
+  letter-spacing: var(--track-snug);
+}
+.hist-date.time small {
+  margin-top: 1px;
+  font-size: 9px;
+}
+.hist-date.quiet {
+  background: var(--fill-strong);
+  color: var(--ink-2);
+}
+.day-sum {
+  padding: var(--s-5) var(--s-4) var(--s-4);
+}
+.day-hero {
+  padding: 0 var(--s-1) var(--s-4);
+}
+.day-sub {
+  margin-top: var(--s-2);
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 600;
+}
+.day-sub b {
+  color: var(--ink);
+}
+/* Three tiles a row; tiles that don't make a full row go in pairs, so none is left alone:
+   7 tiles = 3 + 2 + 2, 8 tiles = 3 + 3 + 2. */
+.day-stats {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+.day-stats > div {
+  grid-column: span 2;
+  min-width: 0;
+  padding: var(--s-3);
+  border-radius: var(--r-sm);
+  background: var(--fill);
+}
+/* 3n + 2 tiles: the last two; 3n + 1 tiles: the last four (a pair would leave one tile alone) */
+.day-stats > div:nth-last-child(2):nth-child(3n + 1),
+.day-stats > div:last-child:nth-child(3n + 2),
+.day-stats > div:nth-last-child(4):nth-child(3n + 1),
+.day-stats > div:nth-last-child(4):nth-child(3n + 1) ~ div {
+  grid-column: span 3;
+}
+.day-stats > div:only-child {
+  grid-column: span 6;
+}
+.day-stats b {
+  display: block;
+  font-size: var(--t-num-sm);
+  font-weight: 700;
+  letter-spacing: var(--track-snug);
+  white-space: nowrap;
+}
+.day-stats b i {
+  margin-left: 1px;
+  font-style: normal;
+  font-size: var(--t-caption);
+  color: var(--muted);
+}
+.day-stats small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--t-caption);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.day-list-head {
+  margin-top: var(--s-6);
+}
+/* the day's "no jumps, under 20 s" sessions, folded */
+.hist-short {
+  margin-top: var(--s-3);
+}
+.hist-short summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: var(--tap);
+  padding: 0 var(--s-2);
+  color: var(--muted);
+  font: 600 var(--t-label) / 1.3 var(--font);
+  cursor: pointer;
+  list-style: none;
+}
+.hist-short summary::-webkit-details-marker {
+  display: none;
+}
+.hist-short summary::after {
+  content: '';
+  width: 0.45em;
+  height: 0.45em;
+  margin-top: -0.2em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform var(--dur-2);
+}
+.hist-short[open] summary {
+  margin-bottom: var(--s-2);
+}
+.hist-short[open] summary::after {
+  margin-top: 0.2em;
+  transform: rotate(225deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hist-short summary::after {
     transition: none;
   }
 }

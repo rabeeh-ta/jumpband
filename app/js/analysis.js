@@ -237,20 +237,25 @@ export function analyze(data, params = {}) {
     for (let b = b0; b <= b1; b++) bins[b] = ACT.JUMP;
   }
 
-  // Totals.
+  // Totals. Each bin counts its real length: the last one is usually partial, so jumping + moving +
+  // resting + no data add up to the session's duration (counting it whole overshot by up to a second).
   const secs = { [ACT.NODATA]: 0, [ACT.REST]: 0, [ACT.MOVE]: 0, [ACT.JUMP]: 0 };
-  for (let b = 0; b < nBins; b++) secs[bins[b]] += p.binS;
+  for (let b = 0; b < nBins; b++) secs[bins[b]] += (Math.min(n, (b + 1) * binN) - b * binN) / hz;
   const totalJumps = bouts.reduce((s, b) => s + b.jumps, 0);
   const jumpLandings = bouts.flatMap((b) => b.landings);
   const boutTime = bouts.reduce((s, b) => s + b.durationS, 0);
+  const avgJpm = boutTime > 0 ? (bouts.reduce((s, b) => s + b.jumps - b.landings[0].jumps, 0) * 60) / boutTime : 0;
 
-  // Best 10 s window of rope turns, inside sets.
-  let best10 = 0;
+  // Best 10 s window of rope turns, inside sets. A set shorter than 10 s has no full window: it is one
+  // window at its own pace (its real length, not ×6, which read a 5 s set at half speed). Those count only
+  // when no set lasts 10 s, so a short burst doesn't stand for 10 s of jumping. Never below the average.
+  let best10 = 0, bestShort = 0;
   for (const b of bouts) {
     const L = b.landings;
+    if (L[L.length - 1].t - L[0].t < 10) { bestShort = Math.max(bestShort, b.jpm); continue; }
     for (let s = 0, e = 0, sum = 0; s < L.length; s++) {
       while (e < L.length && L[e].t - L[s].t < 10) sum += L[e++].jumps;
-      if (L[L.length - 1].t - L[s].t >= 10 || bouts.length === 1) best10 = Math.max(best10, sum * 6);
+      if (e < L.length) best10 = Math.max(best10, sum * 6);
       sum -= L[s].jumps;
     }
   }
@@ -316,8 +321,8 @@ export function analyze(data, params = {}) {
       restTimeS: secs[ACT.REST],
       nodataS: secs[ACT.NODATA],
       sets: bouts.length,
-      avgJpm: boutTime > 0 ? (bouts.reduce((s, b) => s + b.jumps - b.landings[0].jumps, 0) * 60) / boutTime : 0,
-      bestJpm10s: best10,
+      avgJpm,
+      bestJpm10s: Math.max(best10 || bestShort, avgJpm),
       longestStreak: bouts.reduce((m, b) => Math.max(m, b.jumps), 0),
       doubleUnders: bouts.reduce((s, b) => s + b.doubles, 0),
       avgAirtimeS: median(airtimes),

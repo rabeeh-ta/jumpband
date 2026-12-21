@@ -10,7 +10,7 @@
 const SKIP_KEY = 'welcomeSkipped'; // localStorage: the welcome has been seen (looked around, or a band connected)
 const STEP_KEY = 'onboardStep'; // localStorage: 'connect' once the account step is done (signed in or skipped)
 const GOOGLE_G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3c-1.6 4.7-6.1 8-11.3 8-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2A11.9 11.9 0 0 1 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3a12 12 0 0 1-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
-const HERO = 'assets/site/welcome-hero.png'; // 452×760, transparent: mid-jump, rope overhead, band on the ankle
+const HERO = 'assets/site/welcome-hero.webp'; // 452×760, transparent: mid-jump, rope overhead, band on the ankle
 const REPO = 'https://github.com/rabeeh-ta/jumpband';
 const LAZY = 'loading="lazy" decoding="async" alt="" draggable="false"';
 
@@ -117,7 +117,7 @@ function howHTML() {
 }
 
 function tracksHTML() {
-  const sprite = (k) => `<img class="w-sprite" src="assets/skills/${k}.png" width="512" height="512" ${LAZY}>`;
+  const sprite = (k) => `<img class="w-sprite" src="assets/skills/${k}.webp" width="512" height="512" ${LAZY}>`;
   const stat = (v, u) => `<span class="w-val"><b>${v}</b><small>${u}</small></span>`;
   const bars = `<svg class="w-bars" viewBox="0 0 120 64" aria-hidden="true">${[30, 44, 38, 52, 14, 46, 58, 12, 40, 50]
     .map((h, i) => `<rect x="${i * 12 + 1}" y="${62 - h}" width="8" height="${h}" rx="4" style="fill:var(${h < 20 ? '--c-rest' : '--c-jump'})"/>`)
@@ -143,9 +143,9 @@ function badgesHTML() {
   ];
   return sec('w-badges', 'Badges and sharing', '', `<div class="w-badges">
     <ul class="w-medals w-reveal">${medals
-      .map(([k, n, d]) => `<li><img src="assets/badges/${k}.png" width="256" height="256" ${LAZY}><b>${n}</b><span>${d}</span></li>`)
+      .map(([k, n, d]) => `<li><img src="assets/badges/${k}.webp" width="256" height="256" ${LAZY}><b>${n}</b><span>${d}</span></li>`)
       .join('')}</ul>
-    <figure class="w-share w-reveal"><img src="assets/site/share-card.jpg" width="720" height="900" ${LAZY}><figcaption>Share every session</figcaption></figure>
+    <figure class="w-share w-reveal"><img src="assets/site/share-card.webp" width="720" height="900" ${LAZY}><figcaption>Share every session</figcaption></figure>
   </div>`);
 }
 
@@ -182,9 +182,9 @@ function finalHTML(o) {
       <h2 id="w-final-h">Ready to skip?</h2>
       <div class="w-cta-actions">${stepHTML(o, false)}</div>
       ${o.bluetooth && o.step !== 'account' ? '<p class="w-cta-note">Needs Chrome on Android (or a computer) for Bluetooth</p>' : ''}
-      <div class="w-cta-art" aria-hidden="true"><img src="assets/skills/hero.png" width="512" height="512" ${LAZY}></div>
+      <div class="w-cta-art" aria-hidden="true"><img src="assets/skills/hero.webp" width="512" height="512" ${LAZY}></div>
     </div>
-    <footer class="w-footer"><span>Jump</span><span aria-hidden="true">·</span><a href="${REPO}" target="_blank" rel="noopener">open source on GitHub</a></footer>
+    <footer class="w-footer"><span>Jump</span><span aria-hidden="true">·</span><a href="/whw/" target="_blank" rel="noopener">what, how, why</a><span aria-hidden="true">·</span><a href="${REPO}" target="_blank" rel="noopener">open source on GitHub</a></footer>
   </section>`;
 }
 

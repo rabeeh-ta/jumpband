@@ -1,5 +1,5 @@
-// UI icons (stroke style) and placeholder skill figures. Real sprite art goes in assets/skills/<key>.png
-// and replaces these automatically when present.
+// UI icons (stroke style) and placeholder skill figures. Real sprite art goes in assets/skills/<key>.webp
+// and replaces these once its key is in HAS_SPRITE below.
 
 import { COLORS } from './charts.js';
 
@@ -24,6 +24,7 @@ export const ICON = {
   back: svg('<path d="M15 6l-6 6 6 6"/>'),
   trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+  book: svg('<path d="M12 6.5C10.3 5.2 7.8 4.8 4.5 5v13c3.3-.2 5.8.2 7.5 1.5 1.7-1.3 4.2-1.7 7.5-1.5V5c-3.3-.2-5.8.2-7.5 1.5zM12 6.5v13"/>'),
   bolt: svg('<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'),
   timer: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>'),
   up: svg('<path d="M12 19V5M6 11l6-6 6 6"/>'),
@@ -79,8 +80,14 @@ export const SKILL_COLOR = {
   mummy: COLORS.move, heeltoe: COLORS.progress, singleleg: COLORS.jump, triple: COLORS.rest, sideswing: COLORS.rest,
 };
 
-// Skills that share a sprite (none at the moment: mixed.png ships as its own file).
+// Skills that share a sprite (none at the moment: mixed.webp ships as its own file).
 const SPRITE = {};
+// Sprites that exist in assets/skills/ (add a key here when its .webp lands). The rest draw their
+// placeholder figure straight away instead of requesting a file that 404s on every launch.
+const HAS_SPRITE = new Set([
+  'alternate', 'bounce', 'boxer', 'crisscross', 'double', 'hero', 'highknees', 'jacks', 'mixed', 'mummy',
+  'rest', 'shuffle', 'skier', 'walk',
+]);
 
 // Colours come from CSS variables, so the figure follows the theme. Containers can restyle it with
 // --fig-disc (the disc behind the figure) and --fig-ink (line colour).
@@ -105,17 +112,29 @@ export function figureSVG(key) {
 // <img> of the generated sprite if it exists, else the placeholder figure.
 // A sprite that failed once renders the figure directly, so the live 1 s re-render doesn't flicker.
 // --art-bg is the skill's pastel, used as the backdrop behind sprite crops.
+// With `move`, a skill that has an animation (assets/moves/<key>.webp) plays how it's done instead; with
+// reduced motion on, or if the animation fails, the still sprite shows.
 const missing = new Set();
-export function skillArt(key, cls = 'art') {
+const MOVES = new Set(['bounce', 'double', 'mixed', 'mummy']);
+export function skillArt(key, cls = 'art', move = false) {
   const file = SPRITE[key] || key;
   const open = `<span class="${cls}" data-skill="${key}" style="--art-bg:${SKILL_COLOR[key] || COLORS.jump}">`;
-  if (missing.has(file)) return `${open}${figureSVG(key)}</span>`;
-  return `${open}<img src="assets/skills/${file}.png" alt="" decoding="async" onerror="window.__figMiss(this, '${key}', '${file}')"></span>`;
+  const still = `<img src="assets/skills/${file}.webp" alt="" decoding="async" onerror="window.__figMiss(this, '${key}', '${file}')">`;
+  if (move && MOVES.has(key) && !missing.has(`move:${key}`)) {
+    return `${open}<picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/skills/${file}.webp"><img src="assets/moves/${key}.webp" alt="" decoding="async" onerror="window.__moveMiss(this, '${key}', '${file}')"></picture></span>`;
+  }
+  if (missing.has(file) || !HAS_SPRITE.has(file)) return `${open}${figureSVG(key)}</span>`;
+  return `${open}${still}</span>`;
 }
 if (typeof window !== 'undefined') {
   window.__fig = figureSVG;
   window.__figMiss = (img, key, file = key) => {
     missing.add(file);
     img.replaceWith(document.createRange().createContextualFragment(figureSVG(key)));
+  };
+  window.__moveMiss = (img, key, file = key) => {
+    missing.add(`move:${key}`);
+    const pic = img.closest('picture') || img;
+    pic.replaceWith(document.createRange().createContextualFragment(`<img src="assets/skills/${file}.webp" alt="" decoding="async" onerror="window.__figMiss(this, '${key}', '${file}')">`));
   };
 }

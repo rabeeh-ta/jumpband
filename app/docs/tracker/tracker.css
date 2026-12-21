@@ -1,0 +1,77 @@
+/* Skill tracker: only what ../docs.css lacks. Same ink, rule and fill; flat, no gradients. */
+.steps.five { grid-template-columns: repeat(5, 1fr); }
+.sub { font-size: 15px; color: var(--ink-2); }
+.note { font-size: 15px; color: var(--ink-2); margin-top: 14px; }
+
+/* Progress: one cell per skill */
+.tally { font-size: 20px; margin: 0 0 10px; }
+.tally b { font-size: 44px; line-height: 1; font-weight: 600; margin-right: 4px; }
+.cells { display: grid; grid-template-columns: repeat(20, 1fr); gap: 4px; margin-bottom: 10px; }
+.cell { display: block; aspect-ratio: 1; border: 1px solid var(--ink); background: var(--paper); }
+.cell.done { background: var(--ink); }
+.cell.prog { background: var(--rule); }
+.cell.arm { border-style: dotted; border-color: var(--ink-2); }
+.legend { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font: 12.5px/1.4 var(--mono); color: var(--ink-2); }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.legend .cell { width: 12px; }
+
+/* The order table */
+.plan { font-size: 14.5px; margin-top: 6px; }
+.plan th { width: auto; padding-right: 10px; }
+.plan td { padding: 7px 10px 7px 0; }
+.plan td:last-child, .plan th:last-child { padding-right: 0; }
+.plan .o { font: 12px/1.9 var(--mono); color: var(--ink-2); width: 2.2em; }
+.plan .k a { text-decoration: none; border-bottom: 1px solid var(--rule); }
+.plan .k a:hover { border-color: var(--ink); }
+.plan .t { white-space: nowrap; }
+.plan .t .tag { font-size: 10.5px; padding: 3px 6px; }
+.plan .f { color: var(--ink-2); }
+.plan .is-done .o { color: var(--ink); }
+
+/* Status tag for arm-only skills: quieter than coming soon */
+.tag.arm { border-color: var(--rule); color: var(--ink-2); }
+
+/* One entry per skill */
+.entry > header { margin-bottom: 6px; }
+.entry h3 { display: flex; align-items: baseline; gap: 10px; min-width: 0; line-height: 1.25; }
+.entry .nm { min-width: 0; }
+.ord { font: 12px/1 var(--mono); font-weight: 400; border: 1px solid var(--ink); padding: 3px 5px; }
+.entry .how { color: var(--ink-2); margin-bottom: 8px; }
+.rec { display: grid; grid-template-columns: 9.5rem 1fr; margin: 0 0 14px; font-size: 15px; line-height: 1.45; }
+.rec dt, .rec dd { padding: 6px 0; border-top: 1px solid var(--rule); margin: 0; }
+.rec dt { font: 11.5px/1.9 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); padding-right: 12px; }
+.rec dt:first-of-type, .rec dt:first-of-type + dd { border-top: 0; }
+
+.ticks { display: flex; flex-wrap: wrap; gap: 4px 18px; font: 13px/1.6 var(--mono); }
+.ticks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.ticks input { appearance: none; -webkit-appearance: none; width: 15px; height: 15px; margin: 0; border: 1px solid var(--ink); background: var(--paper); cursor: pointer; }
+.ticks input:checked { background: var(--ink); box-shadow: inset 0 0 0 2px var(--paper); }
+.ticks input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ticks .fixed, .ticks .fixed input { cursor: default; }
+.ticks .fixed input:checked { box-shadow: none; }
+
+@media (max-width: 640px) {
+  .steps.five { grid-template-columns: 1fr 1fr; }
+  .tally b { font-size: 38px; }
+  .cells { gap: 3px; }
+
+  .plan thead { display: none; }
+  .plan tr { display: grid; grid-template-columns: 2em 1fr auto; column-gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+  .plan td { border: 0; padding: 0; width: auto; }
+  .plan .f, .plan .x { grid-column: 2 / -1; font-size: 13.5px; line-height: 1.4; }
+  .plan .f::before { content: 'Filmed: '; }
+  .plan .x::before { content: 'Next: '; color: var(--ink-2); }
+
+  .rec { grid-template-columns: 1fr; }
+  .rec dt { padding: 8px 0 0; }
+  .rec dd { border-top: 0; padding: 0 0 6px; }
+  .rec dt:first-of-type { padding-top: 0; }
+}
+
+/* the protocol table: labels as wide as the entries' labels, no rule under the last row */
+#record .spec th { width: 9.5rem; }
+#record .spec tr:last-child th, #record .spec tr:last-child td { border-bottom: 0; }
+@media (max-width: 640px) {
+  #record .spec th { width: 7.4rem; }
+  .plan .f.none { display: none; }
+}

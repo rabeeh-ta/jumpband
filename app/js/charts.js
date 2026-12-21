@@ -231,3 +231,61 @@ export function sparkSVG(values, maxG = 8) {
   const y1 = H - 4 - (1 / maxG) * (H - 8);
   return `<svg viewBox="0 0 ${W} ${H}" class="chart" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${f(y1)}" y2="${f(y1)}" style="stroke:${COLORS.track}" stroke-dasharray="3 5"/><path d="${d}" fill="none" style="stroke:${COLORS.ink}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 }
+
+// History: jumps per calendar day, oldest left and today right. A day without jumps keeps its slot as a
+// short stub, so the gaps between training days show. days: [{ label, value, today, act }], where act
+// (data-act) makes the column tappable.
+export function daysSVG(days) {
+  const W = 340, H = 118, padB = 18, padT = 16;
+  const n = days.length, bw = W / n;
+  const max = Math.max(50, ...days.map((d) => d.value));
+  const top = days.reduce((a, d) => (d.value > a.value ? d : a), days[0]);
+  let out = `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Jumps per day, last ${n} days">`;
+  days.forEach((d, k) => {
+    const x = k * bw, base = H - padB;
+    const h = (d.value / max) * (base - padT);
+    if (d.value) out += `<rect x="${f(x + bw * 0.18)}" y="${f(base - Math.max(h, 3))}" width="${f(bw * 0.64)}" height="${f(Math.max(h, 3))}" rx="${f(Math.min(6, bw * 0.3))}" style="fill:${COLORS.progress}"/>`;
+    else out += `<rect x="${f(x + bw * 0.3)}" y="${base - 4}" width="${f(bw * 0.4)}" height="4" rx="2" style="fill:${COLORS.track}"/>`;
+    if (d === top && d.value) out += `<text x="${f(x + bw / 2)}" y="${f(base - h - 5)}" text-anchor="middle" class="axis">${Math.round(d.value).toLocaleString()}</text>`;
+    out += `<text x="${f(x + bw / 2)}" y="${H - 3}" text-anchor="middle" class="axis"${d.today ? ` style="fill:${COLORS.ink}"` : ''}>${d.label}</text>`;
+    if (d.act) out += `<rect data-act="${d.act}" x="${f(x)}" y="0" width="${f(bw)}" height="${H}" fill="transparent" style="cursor:pointer"/>`;
+  });
+  return out + '</svg>';
+}
+
+// Rough width of an .axis label (Manrope 10px, semibold) in viewBox units, a little generous.
+const labelW = (s) => [...String(s)].reduce((w, ch) => w + (/[\p{L}\p{N}]/u.test(ch) ? 6.4 : 3.2), 0);
+// Whether any two labels ({ x: centre, y: baseline, w }) would touch.
+const labelsClash = (ls, lineH = 11, gap = 3) =>
+  ls.some((a, i) => ls.some((b, j) => j > i && Math.abs(a.y - b.y) < lineH && Math.abs(a.x - b.x) < (a.w + b.w) / 2 + gap));
+
+// A day's page: jumps per session in the order they happened, start time under each bar.
+// items: [{ label, value, act }]. A few sessions sit centred at a steady width rather than stretching.
+// Every bar shows its count while the counts fit; once they'd overlap (many sessions, 4-digit counts),
+// only the biggest session keeps its count, as on the days chart. A start time that would touch the
+// one before it is left out.
+export function sessionsSVG(items) {
+  const W = 340, H = 128, padB = 18, padT = 18, base = H - padB;
+  const n = items.length, bw = W / Math.max(n, 7), x0 = (W - n * bw) / 2;
+  const max = Math.max(50, ...items.map((d) => d.value));
+  const bars = items.map((d, k) => {
+    const h = Math.max(3, (d.value / max) * (base - padT)), s = Math.round(d.value).toLocaleString();
+    return { d, x: x0 + k * bw, h, s, cx: x0 + k * bw + bw / 2, w: labelW(s) };
+  });
+  const top = bars.reduce((a, b) => (b.d.value > a.d.value ? b : a), bars[0]);
+  const countAll = !labelsClash(bars.map((b) => ({ x: b.cx, y: base - b.h - 5, w: b.w })));
+  let out = `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Jumps per session, earliest first">`;
+  out += `<line x1="0" x2="${W}" y1="${base}" y2="${base}" style="stroke:${COLORS.track}"/>`;
+  let prevX = -Infinity, prevW = 0;
+  for (const { d, x, h, s, cx } of bars) {
+    out += `<rect x="${f(x + bw * 0.2)}" y="${f(base - h)}" width="${f(bw * 0.6)}" height="${f(h)}" rx="${f(Math.min(8, bw * 0.3))}" style="fill:${COLORS.jump}"/>`;
+    if (countAll || d === top.d) out += `<text x="${f(cx)}" y="${f(base - h - 5)}" text-anchor="middle" class="axis" style="fill:${COLORS.ink}">${s}</text>`;
+    const lw = d.label ? labelW(d.label) : 0;
+    if (lw && cx - prevX >= (lw + prevW) / 2 + 3) {
+      out += `<text x="${f(cx)}" y="${H - 3}" text-anchor="middle" class="axis">${d.label}</text>`;
+      prevX = cx; prevW = lw;
+    }
+    if (d.act) out += `<rect data-act="${d.act}" x="${f(x)}" y="0" width="${f(bw)}" height="${H}" fill="transparent" style="cursor:pointer"/>`;
+  }
+  return out + '</svg>';
+}
