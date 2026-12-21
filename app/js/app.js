@@ -243,6 +243,7 @@ async function finishSession(msg) {
   state.analyzedVersion = s.version;
   s.meta.summary = summarize(state.analysis);
   await store.saveSession(s, true);
+  await loadPastSessions();
   cloud.sync();
   releaseWakeLock();
   toast(msg || `Saved: ${num(s.meta.summary.jumps)} jumps`);
@@ -347,28 +348,228 @@ async function openShare(s, a) {
 }
 
 // ---------- coach ----------
-function coach(a, s) {
+// The card on Today: what to do next, live numbers while you jump, a tip while you rest. A situation
+// ({ key, pose, cta, act, msgs }) has 1–4 messages ({ id, tag, text, sub, meter }) that take turns every
+// 8 s; a live set's numbers change in place. Only numbers the app measured: no made-up stats.
+const COACH_TURN_MS = 8000;
+const POSES = ['strap', 'phone', 'ready', 'jump', 'rest', 'win'];
+const FORM_TIPS = [
+  { id: 'feet', text: 'Land on the <b>balls of your feet</b>.', sub: 'Knees soft, heels just off the floor.' },
+  { id: 'hops', text: 'Keep the hops small: <b>1–2 cm</b>.', sub: 'Just enough for the rope to pass.' },
+  { id: 'wrists', text: 'Turn the rope with your <b>wrists</b>.', sub: 'Small circles, hands near your hips.' },
+  { id: 'elbows', text: 'Keep your <b>elbows close</b> to your sides.', sub: 'The rope stays even and your shoulders relax.' },
+];
+const plural = (n, word) => `${word}${n === 1 ? '' : 's'}`;
+
+// Finished sessions, newest first, for comparisons. render() is sync and runs every second while live,
+// so the list is read here once and again whenever sessions change.
+let pastSessions = [];
+async function loadPastSessions() {
+  try {
+    pastSessions = (await store.listSessions()).filter((m) => !m.demo && m.status !== 'active' && m.summary);
+  } catch {}
+}
+const earlier = (s) => pastSessions.filter((m) => m.id !== s.meta.id && m.startedAt < s.meta.startedAt);
+
+const weightTip = () =>
+  profile.weightKg ? null : { id: 'weight', tag: 'Calories', text: 'Add your weight in <b>Profile</b>.', sub: 'Then I can estimate the calories you burn.' };
+
+// The first badge still to win, with how close the best session so far came.
+function nextBadgeTip() {
+  const x = BADGES.find((b) => !badges.unlocked[b.id]);
+  if (!x) return null;
+  const v = Math.min(badges.best[x.key], x.goal);
+  return {
+    id: `next-${x.id}`, tag: 'Next badge', text: `<b>${x.name}</b>: ${x.desc.charAt(0).toLowerCase()}${x.desc.slice(1)}.`,
+    sub: v && x.goal > 1 ? `Your best so far: <b>${num(v)}</b>.` : 'Press <b>play</b> and go for it.', meter: x.goal > 1 ? [v, x.goal] : null,
+  };
+}
+
+// Live set: the count and pace, then a target to chase: Unbroken 50, else your best streak before this set.
+function liveSetMsg(a, s) {
+  const cur = a.current, bout = a.bouts[a.bouts.length - 1], n = cur.streak;
+  const text = `<b>${num(n)}</b> in a row at <b>${Math.round(cur.jpm)}</b>/min`;
+  const ub = BADGES.find((b) => b.id === 'unbroken50');
+  const best = Math.max(0, ...earlier(s).map((m) => m.summary.longestStreak || 0), ...a.bouts.slice(0, -1).map((b) => b.jumps));
+  let sub, meter = null;
+  if (!badges.unlocked[ub.id] && n < ub.goal) [sub, meter] = [`<b>${ub.goal - n}</b> more for <b>${ub.name}</b>.`, [n, ub.goal]];
+  else if (best >= 10 && n < best) [sub, meter] = [`<b>${num(best - n)}</b> to beat your best, <b>${num(best)}</b> in a row.`, [n, best]];
+  else if (best >= 10) [sub, meter] = [`New best streak! Your old one was <b>${num(best)}</b>.`, [1, 1]];
+  else sub = a.totals.bestJpm10s ? `Best 10 s pace today: <b>${Math.round(a.totals.bestJpm10s)}</b>/min.` : 'Keep going!';
+  return { id: 'live', tag: `Set ${a.bouts.length}${bout.doubles ? ` · ${num(bout.doubles)} DU` : ''}`, text, sub, meter, live: true };
+}
+
+function coachSituation(a, s) {
   const band = state.bandState;
   if (!bluetoothSupported() && !state.band)
-    return { text: 'This browser can’t use Bluetooth. Open this page in Chrome on your Android phone.' };
+    return { key: 'nobt', pose: 'phone', msgs: [{ id: 'nobt', tag: 'Bluetooth', text: 'This browser can’t use Bluetooth.', sub: 'Open this page in <b>Chrome</b> on your Android phone.' }] };
   if (!state.band || band === 'idle' || band === 'disconnected')
-    return { text: 'Strap the band on the outside of your ankle, snug, and switch it on. Connect whenever you like: every jump since it was switched on counts.', cta: 'Connect band', act: 'connect' };
+    return {
+      key: 'idle', pose: 'strap', cta: 'Connect band', act: 'connect', icon: 'bluetooth', msgs: [
+        { id: 'strap', tag: 'Wearing tip', text: 'Strap the band on the <b>outside of your ankle</b>.', sub: 'Snug, so it can’t bounce. Then switch it on.' },
+        { id: 'power', tag: 'Power', text: 'The band has no battery.', sub: 'A small <b>USB-C</b> power bank in a sock or pocket runs it.' },
+        { id: 'memory', tag: 'Memory', text: 'The band remembers about <b>55 min</b>.', sub: 'Connect any time: every jump since power-on counts.' },
+      ],
+    };
+  if (band === 'connecting')
+    return { key: 'connecting', pose: 'phone', msgs: [{ id: 'connecting', tag: 'Connecting', text: 'Connecting to the band…', sub: 'Keep it switched on and close to your phone.' }] };
   if (band === 'reconnecting')
-    return { text: 'Band out of reach — it keeps recording on its own. I’ll catch up when it’s back.', cta: 'Band details', act: 'tab:band' };
+    return { key: 'away', pose: 'phone', cta: 'Band details', act: 'tab:band', msgs: [{ id: 'away', tag: 'Out of reach', text: 'Band out of reach.', sub: 'It keeps recording on its own. I’ll catch up when it’s back.' }] };
   if (!s && state.catchupS > 60)
-    return { text: `The band recorded <b>${mmss(state.catchupS)}</b> before you connected. Add it as a session, or press play to start fresh.`, cta: 'Add it', act: 'catchup' };
-  if (!s) return { text: 'Connected. Press <b>play</b> when you’re ready to skip.' };
-  if (!a) return { text: 'Recording. Start jumping!' };
-  const t = a.totals, cur = a.current;
-  const lastBout = a.bouts[a.bouts.length - 1];
-  if (recording() && cur.state === ACT.JUMP && cur.jpm)
-    return { text: `Set ${a.bouts.length}: <b>${cur.streak}</b> jumps at <b>${Math.round(cur.jpm)}</b>/min${lastBout.doubles ? ` · ${lastBout.doubles} double unders` : ''}. Keep going!` };
-  if (!t.jumps) return { text: recording() ? 'Recording. I’ll start counting at your first few jumps.' : 'No jumps in this session.' };
-  const pct = t.bestJpm10s && lastBout ? Math.round((lastBout.jpm / t.avgJpm - 1) * 100) : 0;
-  const trend = pct ? ` That set was <span class="${pct < 0 ? 'neg' : 'pos'}">${pct > 0 ? '+' : ''}${pct}%</span> vs your average speed.` : '';
-  if (recording())
-    return { text: `Resting. Last set: <b>${lastBout.jumps}</b> jumps in ${mmss(lastBout.durationS)}.${trend}` };
-  return { text: `Saved: <b>${num(t.jumps)}</b> jumps, ${t.sets} set${t.sets === 1 ? '' : 's'}, best <b>${Math.round(t.bestJpm10s)}</b>/min${t.doubleUnders ? `, ${t.doubleUnders} double unders` : ''}. Press play for another.`, cta: 'Share', act: 'share' };
+    return { key: 'catchup', pose: 'phone', cta: 'Add it', act: 'catchup', msgs: [{ id: 'catchup', tag: 'Catch up', text: `<b>${mmss(state.catchupS)}</b> recorded before you connected.`, sub: 'Add it as a session, or press <b>play</b> to start fresh.' }] };
+  if (!s)
+    return {
+      key: 'ready', pose: 'ready', msgs: [
+        { id: 'play', tag: 'Ready', text: 'Connected. Press <b>play</b> when you’re ready.', sub: 'Warm up first: a minute of easy bounces.' },
+        { id: 'wrists', tag: 'Form tip', text: FORM_TIPS[2].text, sub: 'Elbows close to your sides. Then press <b>play</b>.' },
+        nextBadgeTip(),
+        weightTip(),
+      ].filter(Boolean),
+    };
+  if (!a || (recording() && !a.totals.jumps))
+    return { key: 'wait', pose: 'jump', msgs: [{ id: 'wait', tag: 'Recording', text: 'Recording. Start jumping!', sub: 'I start counting at your first few jumps.' }] };
+  const t = a.totals, cur = a.current, sets = a.bouts.length, last = a.bouts[sets - 1];
+  if (recording() && cur.state === ACT.JUMP && cur.jpm) return { key: `set${sets}`, pose: cur.skill || 'jump', msgs: [liveSetMsg(a, s)] };
+  if (!t.jumps)
+    return { key: `empty:${s.meta.id}`, pose: 'rest', msgs: [{ id: 'empty', tag: 'Saved', text: 'No jumps in this session.', sub: 'Press <b>play</b> for another go.' }] };
+  const bestPace = Math.round(t.bestJpm10s);
+  if (recording()) {
+    // Resting between sets: the clock since the last landing, that set, then one form tip (a new one each rest).
+    const tag = `Resting ${mmss(Math.max(0, t.durationS - last.end))}`;
+    const pct = sets > 1 && t.avgJpm ? Math.round((last.jpm / t.avgJpm - 1) * 100) : 0;
+    const tip = FORM_TIPS[(sets - 1) % FORM_TIPS.length];
+    const century = BADGES.find((b) => b.id === 'century');
+    return {
+      key: `rest${sets}`, pose: 'rest', msgs: [
+        {
+          id: 'last', tag, text: `Last set: <b>${num(last.jumps)}</b> jumps in <b>${mmss(last.durationS)}</b>.`,
+          sub: pct ? `That’s <span class="${pct < 0 ? 'neg' : 'pos'}">${pct > 0 ? '+' : ''}${pct}%</span> vs your average speed.` : bestPace ? `Best 10 s pace today: <b>${bestPace}</b>/min.` : 'Catch your breath, then go again.',
+        },
+        { ...tip, tag, sub: tip.id === 'hops' && t.avgHeightCm ? `Yours average <b>${one(t.avgHeightCm)}</b> cm today.` : tip.sub },
+        !badges.unlocked[century.id] && t.jumps < century.goal
+          ? { id: 'century', tag, text: `<b>${century.goal - t.jumps}</b> more jumps for <b>${century.name}</b>.`, sub: `That’s ${century.desc.toLowerCase()}.`, meter: [t.jumps, century.goal] }
+          : null,
+      ].filter(Boolean),
+    };
+  }
+  // Saved: the session, then how it compares with the one before, a badge, and the weight tip if missing.
+  const prev = earlier(s)[0]?.summary;
+  const diff = prev ? t.jumps - (prev.jumps || 0) : 0;
+  const won = BADGES.find((x) => badges.unlocked[x.id] >= s.meta.startedAt);
+  return {
+    key: `saved:${s.meta.id}`, pose: 'win', cta: 'Share', act: 'share', icon: 'share', msgs: [
+      {
+        id: 'sum', tag: 'Saved', text: `<b>${num(t.jumps)}</b> jumps in <b>${sets}</b> ${plural(sets, 'set')}.`,
+        sub: `Best pace <b>${bestPace}</b>/min${t.doubleUnders ? ` · <b>${num(t.doubleUnders)}</b> ${plural(t.doubleUnders, 'double under')}` : ''}.`,
+      },
+      prev && {
+        id: 'prev', tag: 'Vs last time',
+        text: diff > 0 ? `<b>${num(diff)}</b> more jumps than last time.` : diff < 0 ? `<b>${num(-diff)}</b> fewer jumps than last time.` : 'As many jumps as last time.',
+        sub: `Jump time <b>${mmss(t.jumpTimeS)}</b>, last time <b>${mmss(prev.jumpTimeS || 0)}</b>.`,
+      },
+      won ? { id: `won-${won.id}`, tag: 'Badge', text: `You unlocked <b>${won.name}</b>!`, sub: `${won.desc}.` } : nextBadgeTip(),
+      weightTip(),
+    ].filter(Boolean),
+  };
+}
+
+// The message showing now: the situation's messages take turns, counted from when the situation began.
+const coachTurn = { key: null, since: 0 };
+function coach(a, s) {
+  const c = coachSituation(a, s);
+  if (coachTurn.key !== c.key) Object.assign(coachTurn, { key: c.key, since: Date.now() });
+  const m = c.msgs[Math.floor((Date.now() - coachTurn.since) / COACH_TURN_MS) % c.msgs.length];
+  return { ...c, ...m, id: `${c.key}:${m.id}` };
+}
+
+// Pictures: assets/coach/<pose>.png; a live set shows the detected skill's sprite instead. A pose that
+// failed once draws the hero sprite straight away, so the 1 s refresh never retries or flashes it.
+const coachMissing = new Set();
+window.__coachMiss = (img, pose) => {
+  coachMissing.add(pose);
+  img.setAttribute('onerror', "window.__figMiss(this, 'hero')");
+  img.src = 'assets/skills/hero.png';
+};
+let posesWarm = false;
+function warmPoses() {
+  if (posesWarm) return;
+  posesWarm = true;
+  for (const p of POSES) {
+    const img = new Image();
+    img.onerror = () => coachMissing.add(p);
+    img.src = `assets/coach/${p}.png`;
+  }
+}
+function poseHTML(pose) {
+  if (SKILLS[pose]) return skillArt(pose, 'coach-fig');
+  if (coachMissing.has(pose)) return skillArt('hero', 'coach-fig');
+  return `<span class="coach-fig" data-pose="${pose}"><img src="assets/coach/${pose}.png" alt="" decoding="async" onerror="window.__coachMiss(this, '${pose}')"></span>`;
+}
+
+const meterPct = ([v, goal]) => `${Math.min(100, (v / goal) * 100).toFixed(1)}%`;
+const meterHTML = (meter) => `<div class="coach-meter" role="presentation"><i style="--p:${meterPct(meter)}"></i></div>`;
+const layerInner = (m) => `<p class="coach-text${m.live ? ' is-live' : ''}">${m.text}</p>${m.sub ? `<p class="coach-sub">${m.sub}</p>` : ''}${m.meter ? meterHTML(m.meter) : ''}`;
+const ctaHTML = (m) => (m.cta ? `<button class="pill dark"${m.act ? ` data-act="${m.act}"` : ''}>${m.icon ? ICON[m.icon] : ''}<span>${m.cta}</span></button>` : '');
+function coachHTML(m) {
+  return `<div class="coach${m.cta ? ' has-cta' : ''}">
+    <div class="coach-art" aria-hidden="true">${poseHTML(m.pose)}</div>
+    <div class="eyebrow">Jump coach<span class="coach-tag">${m.tag}</span></div>
+    <div class="coach-copy"><div class="coach-layer">${layerInner(m)}</div></div>
+    <div class="coach-cta">${ctaHTML(m)}</div></div>`;
+}
+
+// The card is kept between Today's 1 s re-renders (see setToday) and patched here. Words crossfade only when
+// the message changes; a live set's numbers change in place; the picture crossfades when the pose changes.
+const fadeIn = (el, delay = 0) => !reduceMotion.matches && el?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay, easing: 'ease-out', fill: 'backwards' });
+function crossfade(stage, html) {
+  const old = [...stage.children];
+  stage.insertAdjacentHTML('beforeend', html);
+  for (const o of old) {
+    if (reduceMotion.matches) o.remove();
+    else if (!o.classList.contains('is-leaving')) {
+      o.classList.add('is-leaving');
+      o.setAttribute('aria-hidden', 'true');
+      const done = () => o.remove();
+      o.animate([{ opacity: getComputedStyle(o).opacity }, { opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.then(done, done);
+    }
+  }
+  fadeIn(stage.lastElementChild, 90);
+}
+function patchCoach(el, m) {
+  const was = el._coach;
+  el._coach = m;
+  if (!was) return;
+  if (was.pose !== m.pose) crossfade(el.querySelector('.coach-art'), poseHTML(m.pose));
+  if (was.tag !== m.tag) {
+    const tag = el.querySelector('.coach-tag');
+    tag.innerHTML = m.tag;
+    if (was.id !== m.id) fadeIn(tag);
+  }
+  const layer = el.querySelector('.coach-copy').lastElementChild;
+  if (was.id !== m.id) crossfade(el.querySelector('.coach-copy'), `<div class="coach-layer">${layerInner(m)}</div>`);
+  else if (!!was.sub !== !!m.sub || !!was.meter !== !!m.meter) layer.innerHTML = layerInner(m);
+  else {
+    if (was.text !== m.text) layer.querySelector('.coach-text').innerHTML = m.text;
+    if (m.sub && was.sub !== m.sub) layer.querySelector('.coach-sub').innerHTML = m.sub;
+    if (m.meter) layer.querySelector('.coach-meter i').style.setProperty('--p', meterPct(m.meter));
+  }
+  if (was.cta !== m.cta || was.act !== m.act) {
+    const cta = el.querySelector('.coach-cta');
+    cta.innerHTML = ctaHTML(m);
+    el.classList.toggle('has-cta', !!m.cta);
+    fadeIn(cta.firstElementChild);
+  }
+}
+// After the 1 s tick or a render: bring Today's card up to date (messages take turns even when nothing else changes).
+let coachShown = null; // the message dashboard() last built the card from
+function tickCoach() {
+  const el = [...$('#view').children].find((n) => n.classList.contains('coach'));
+  if (!el || onStyleGuide() || state.tab !== 'today') return;
+  if (!el._coach) {
+    el._coach = coachShown;
+    warmPoses();
+  }
+  patchCoach(el, bandLinked() ? coach(state.analysis, state.session) : coach(null, null));
 }
 
 // ---------- theme ----------
@@ -592,6 +793,7 @@ function dashboard(s, a, readOnly) {
     },
   });
   const c = readOnly ? null : coach(a, s);
+  if (c) coachShown = c;
   // Today has no button row: the middle button connects the band, or shares once it is connected.
 
   const bouts = a?.bouts || [];
@@ -616,7 +818,7 @@ function dashboard(s, a, readOnly) {
   ${readOnly
     ? `<div class="actions"><button class="pill dark" data-act="share-view">${ICON.share}<span>Share</span></button><button class="round" data-act="export-view" title="Download data (CSV + JSON)" aria-label="Download data (CSV + JSON)">${ICON.download}</button><button class="round" data-act="delete-view" title="Delete" aria-label="Delete">${ICON.trash}</button></div>`
     : ''}
-  ${c ? `<div class="coach"><div class="eyebrow">Jump coach</div><p>${c.text}</p>${c.cta ? `<button class="pill dark small" data-act="${c.act}">${c.cta}</button>` : ''}<div class="coach-art">${skillArt(a?.current.skill || 'hero', 'coach-sprite')}</div></div>` : ''}
+  ${c ? coachHTML(c) : ''}
 
   <div class="section-head"><h2>Session numbers</h2>${statusPill}</div>
   <div class="rows">
@@ -792,7 +994,9 @@ function componentsView() {
   ${sec('Chips & tags', `${cap('Status chips')}<div class="cg-wrap"><span class="chip">finished</span><span class="chip ready">ready</span><span class="chip jump" ${phase()}>152/min</span><span class="chip move" ${phase()}>moving</span><span class="chip rest" ${phase()}>resting</span><span class="chip warn" ${phase()}>catching up later</span><span class="chip live" ${phase()}>Live · 4:12</span></div>
     ${cap('Tags')}<div class="cg-wrap"><span class="tag" style="background:${COLORS.progress}">tracked</span><span class="tag" style="background:${COLORS.move}">beta</span><span class="tag soft">learning</span><span class="tag soft">demo</span><span class="tag" style="background:${COLORS.rest}">recording</span></div>`)}
   ${sec('Cards', `<div class="card"><div class="card-head"><h3>Soft card</h3><span>Caption under the title</span></div><p class="muted">Charts and lists sit on soft surface cards.</p></div>
-    <div class="coach"><div class="eyebrow">Jump coach · accent card</div><p>Set 3: <b>124</b> jumps at <b>152</b>/min. That set was <span class="neg">-8%</span> vs your average speed.</p><button class="pill dark small">Finish</button><div class="coach-art">${skillArt('hero', 'coach-sprite')}</div></div>
+    ${cap('Coach · accent card, one height for every message, a pose per situation')}${coachHTML({ pose: 'strap', tag: 'Wearing tip', text: 'Strap the band on the <b>outside of your ankle</b>.', sub: 'Snug, so it can’t bounce. Then switch it on.', cta: 'Connect band', icon: 'bluetooth' })}
+    ${cap('Coach · live set: numbers change in place, the bar fills toward the next target')}${coachHTML({ pose: 'mixed', tag: 'Set 3 · 4 DU', text: '<b>124</b> in a row at <b>152</b>/min', sub: '<b>18</b> to beat your best, <b>142</b> in a row.', meter: [124, 142], live: true })}
+    ${cap('Coach · resting')}${coachHTML({ pose: 'rest', tag: 'Resting 0:42', text: 'Last set: <b>86</b> jumps in <b>0:41</b>.', sub: 'That’s <span class="neg">-8%</span> vs your average speed.' })}
     <div class="card"><div class="card-head"><h3>List card</h3><span>Key-value rows</span></div>${[['Status', 'connected'], ['Sample rate', '200 Hz · ±16 g · ±2000 dps'], ['Band memory', '54.6 min rolling']].map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`)}
   ${sec('Rows', `${cap('Metric rows')}<div class="rows">${row(ICON.timer, COLORS.jump, 'Jump time', 0.62, '9:18', 'of 15:00')}${row(ICON.gauge, COLORS.accent, 'Speed', 0.74, 148, '/min', 'best 171')}${row(ICON.up, COLORS.move, 'Jump height', 0.3, '4.6', 'cm', 'max 14.2 cm')}</div>
     ${cap('Set rows')}<div class="card"><div class="sets">${[['double', 'Set 4 · Double unders', '12:40 · 0:25 · 118/min · 14.2 cm', 48], ['bounce', 'Set 3 · Basic bounce', '8:02 · 1:15 · 152/min · 4.1 cm', 186]].map(([k, b, sm, v]) => `<div class="set">${skillArt(k, 'set-art')}<div class="set-main"><b>${b}</b><small>${sm}</small></div><div class="set-val">${v}<small>jumps</small></div></div>`).join('')}</div></div>
@@ -831,6 +1035,22 @@ function renderChrome() {
   fab.classList.toggle('rec', mode === 'stop');
 }
 
+// Today is rebuilt every second while live. The coach card is kept in place (never detached, so its fades and
+// picture don't restart) and everything around it is swapped; tickCoach() then patches the card.
+function setToday(v, html) {
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  const kids = [...t.content.childNodes];
+  const fresh = kids.find((n) => n.classList?.contains('coach'));
+  const keep = [...v.children].find((n) => n.classList.contains('coach') && n._coach);
+  if (keep && fresh) {
+    for (const n of [...v.childNodes]) if (n !== keep) n.remove();
+    keep.before(...kids.slice(0, kids.indexOf(fresh)));
+    keep.after(...kids.slice(kids.indexOf(fresh) + 1));
+  } else v.replaceChildren(t.content);
+  tickCoach();
+}
+
 let shownTab = null;
 let entering = false; // true while rendering a screen for the first time (entrance motion)
 let ringRunsShown = 0; // arcs already on screen, so only new ones ease in
@@ -855,7 +1075,7 @@ async function render(force = false) {
   entering = shownTab !== key;
   if (key === 'components') {
     if (entering || force) v.innerHTML = componentsView();
-  } else if (state.tab === 'today') v.innerHTML = bandLinked() ? dashboard(state.session, state.analysis, false) : dashboard(null, null, false);
+  } else if (state.tab === 'today') setToday(v, bandLinked() ? dashboard(state.session, state.analysis, false) : dashboard(null, null, false));
   else if (state.tab === 'session' && state.view) v.innerHTML = `<button class="back" data-act="tab:history">${ICON.back}<span>History</span></button>${dashboard(state.view.session, state.view.analysis, true)}`;
   else if (state.tab === 'history') {
     const slow = setTimeout(() => (v.innerHTML = `<div class="page-head"><h1>History</h1><p class="muted">Loading sessions…</p></div>${skeletonRows(3)}`), 150);
@@ -946,6 +1166,7 @@ const actions = {
     const s = state.view.session;
     if (!confirm(cloud.acct.me ? 'Delete this session from the phone and your account?' : 'Delete this session from the phone?')) return;
     await store.deleteSession(s.meta.id, s.n);
+    await loadPastSessions();
     cloud.sessionDeleted(s.meta.id);
     if (state.session?.meta.id === s.meta.id) { state.session = null; state.analysis = null; }
     state.tab = 'history';
@@ -1057,6 +1278,7 @@ setInterval(() => {
       btns.dataset.html = html;
     }
   }
+  tickCoach();
 }, 1000);
 
 setInterval(() => {
@@ -1087,6 +1309,7 @@ cloud.events.addEventListener('data', async () => {
   try {
     badges.unlocked = JSON.parse(localStorage.getItem('badges') || '{}') || {};
     for (const m of await store.listSessions()) noteBests(m.summary, m.endedAt || m.startedAt, false);
+    await loadPastSessions();
   } catch {}
   if (state.tab === 'history') render(true);
   else if (state.tab === 'profile') render(!document.activeElement?.matches?.('input'));
@@ -1115,6 +1338,7 @@ initInstall(() => render());
       if (document.body.classList.contains('is-welcome')) render();
     }
     for (const m of list) noteBests(m.summary, m.endedAt || m.startedAt, false);
+    await loadPastSessions();
     const active = list.find((m) => m.status === 'active');
     if (active) {
       const s = await store.loadSession(active.id);
