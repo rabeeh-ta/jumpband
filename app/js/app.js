@@ -1,4 +1,5 @@
 import { analyze, ACT, SKILLS, DEFAULTS } from './analysis.js';
+import * as joining from './analysis.js'; // mergeAnalyses: an older cached analysis.js lacks it (see loadDay)
 import { Session } from './session.js';
 import { Band, LIVE, bluetoothSupported } from './ble.js';
 import * as store from './store.js';
@@ -28,6 +29,7 @@ const state = {
   analyzedVersion: -1,
   view: null, // { session, analysis } when looking at a past session
   tab: 'today',
+  dayFrom: 'history', // the tab the day page was opened from: 'history' or 'today'
   params: loadParams(),
   sendAll: localStorage.getItem('sendAll') === '1',
   wakeLock: null,
@@ -324,32 +326,76 @@ function shareHistory(s) {
     badges: BADGES.filter((x) => badges.unlocked[x.id] >= s.meta.startedAt && badges.unlocked[x.id] <= end).map(({ name, desc, art }) => ({ name, desc, art })),
   };
 }
-async function openShare(s, a) {
+// What the share sheet needs for one session. raw: sends its data files instead.
+function sessionShare(s, a) {
+  a = a || analyze(s.analysisInput(), state.params);
+  return {
+    heading: 'Share your session', first: 'Session card', stamp: fileStamp(s.meta.startedAt), t: a.totals, when: '',
+    opts: { session: s, analysis: a, goalS: ringGoal(a.totals.durationS), history: shareHistory(s) },
+    raw: () => exportSession(s, true),
+  };
+}
+// …and for a whole day: its sessions as one, its bests against the days before it.
+async function dayShare(key) {
+  let day = await loadDay(key);
+  if (day.missing.length) {
+    toast('Downloading from your account…');
+    for (const m of day.missing) await cloud.download(m.id);
+    day = await loadDay(key);
+  }
+  if (!day.analysis) return null;
+  const a = day.analysis;
+  const { from, to } = daySpan(day.sessions);
+  const earlierDays = groupDays(pastSessions).filter((d) => d.key < key).map((d) => dayTotals(d.sessions)).filter((t) => t.jumps > 0);
+  const label = dayLabel(key);
+  return {
+    heading: `Share ${label === 'Today' || label === 'Yesterday' ? label.toLowerCase() : 'your day'}`, first: 'Day card', stamp: `${key}-day`, t: a.totals,
+    when: day.sessions.length > 1 ? ` in ${day.sessions.length} sessions` : '',
+    opts: {
+      session: { meta: { startedAt: from } }, analysis: a, goalS: ringGoal(a.totals.durationS),
+      day: { from, to, sessions: day.sessions.map((m) => ({ startedAt: m.startedAt, jumps: m.summary.jumps, jumpTimeS: m.summary.jumpTimeS })) },
+      history: { earlier: earlierDays, badges: BADGES.filter((x) => badges.unlocked[x.id] && dayKey(badges.unlocked[x.id]) === key).map(({ name, desc, art }) => ({ name, desc, art })) },
+    },
+  };
+}
+function openShare(s, a) {
   if (!s) return toast('No session to share yet');
+  // More than one session with jumps that day: the sheet can switch to the whole day.
+  const key = dayKey(s.meta.startedAt);
+  const sameDay = !s.meta.demo && pastSessions.filter((m) => dayKey(m.startedAt) === key && m.summary.jumps > 0);
+  const both = sameDay.length > 1 && sameDay.some((m) => m.id === s.meta.id);
+  return openShareSheet('session', { session: () => sessionShare(s, a), ...(both && { day: () => dayShare(key) }) });
+}
+const openDayShare = (key) => openShareSheet('day', { day: () => dayShare(key) });
+
+// kinds: { session, day }, each making its images when picked; with both, the sheet has a switch.
+// `old` is the sheet the switch was tapped in: it stays up until the new one is drawn.
+async function openShareSheet(kind, kinds, old = null) {
   if (sharing) return;
   sharing = true;
   try {
-    a = a || analyze(s.analysisInput(), state.params);
-    const opts = { session: s, analysis: a, goalS: ringGoal(a.totals.durationS), history: shareHistory(s) };
+    const job = await kinds[kind]();
+    if (!job) return toast('Nothing to share on this day yet');
+    const { opts, t, stamp } = job;
     // An older cached sharecard.js has only the single card.
     const blobs = sharecard.renderShareSlides ? await sharecard.renderShareSlides(opts) : [await sharecard.renderShareCard(opts)].filter(Boolean);
     if (!blobs.length) return toast('Could not draw the share image');
+    if (old && !old.open) return; // closed while the images were drawn
     const n = blobs.length, many = n > 1;
-    const stamp = fileStamp(s.meta.startedAt);
     const files = blobs.map((b, k) => new File([b], `jump-${stamp}${many ? `-${k + 1}` : ''}.png`, { type: 'image/png' }));
-    const t = a.totals;
-    const text = `${num(t.jumps)} jumps · ${mmss(t.jumpTimeS)} of jumping${t.doubleUnders ? ` · ${num(t.doubleUnders)} double unders` : ''}. Tracked with JumpBand.`;
+    const text = `${num(t.jumps)} jumps${job.when} · ${mmss(t.jumpTimeS)} of jumping${t.doubleUnders ? ` · ${num(t.doubleUnders)} double unders` : ''}. Tracked with JumpBand.`;
     const urls = blobs.map((b) => URL.createObjectURL(b));
-    const label = (k) => blobs[k].label || (k ? `Image ${k + 1}` : 'Session card');
+    const label = (k) => blobs[k].label || (k ? `Image ${k + 1}` : job.first);
     const alt = (k) => `${many ? `${k + 1} of ${n}: ` : ''}${label(k)}${k ? '' : `, ${num(t.jumps)} jumps`}`;
     const dlg = document.createElement('dialog');
     dlg.className = 'share-sheet';
     dlg.innerHTML = `<div class="sheet-body">
-      <div class="sheet-head"><h3>Share your session</h3><button class="round" data-close aria-label="Close">${ICON.close}</button></div>
+      <div class="sheet-head"><h3>${job.heading}</h3><button class="round" data-close aria-label="Close">${ICON.close}</button></div>
+      ${kinds.session && kinds.day ? `<div class="seg" role="group" aria-label="What to share">${[['session', 'This session'], ['day', 'Whole day']].map(([k, l]) => `<button data-kind="${k}" aria-pressed="${k === kind}"${k === kind ? ' class="on"' : ''}>${l}</button>`).join('')}</div>` : ''}
       <div class="share-carousel" tabindex="0" role="group" aria-roledescription="carousel" aria-label="Share images${many ? `, ${n}: swipe to see them all` : ''}">${urls.map((u, k) => `<img class="share-preview" src="${u}" alt="${esc(alt(k))}" draggable="false">`).join('')}</div>
       ${many ? `<div class="share-dots">${blobs.map((_, k) => `<button data-slide="${k}" aria-label="Show ${esc(label(k))}"${k ? '' : ' aria-current="true"'}></button>`).join('')}</div>` : ''}
       <div class="btn-grid"><button class="pill dark" data-share>${ICON.share}<span>${many ? `Share ${n} images` : 'Share image'}</span></button><button class="pill soft" data-save>${ICON.download}<span>${many ? 'Save all' : 'Save image'}</span></button></div>
-      <button class="sheet-link" data-data>Send the raw data instead (CSV + JSON)</button></div>`;
+      ${job.raw ? '<button class="sheet-link" data-data>Send the raw data instead (CSV + JSON)</button>' : ''}</div>`;
     document.body.append(dlg);
     const strip = dlg.querySelector('.share-carousel');
     const imgs = [...strip.children];
@@ -366,8 +412,19 @@ async function openShare(s, a) {
       if (e.target === dlg || e.target.closest('[data-close]')) return dlg.close();
       const dot = e.target.closest('[data-slide]');
       if (dot) return strip.scrollTo({ left: +dot.dataset.slide * step(), behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+      const to = e.target.closest('[data-kind]')?.dataset.kind;
+      if (to) {
+        if (to === kind || sharing) return;
+        for (const b of dlg.querySelectorAll('[data-kind]')) b.classList.toggle('on', b.dataset.kind === to);
+        strip.classList.add('is-drawing');
+        await openShareSheet(to, kinds, dlg);
+        if (!dlg.open) return;
+        strip.classList.remove('is-drawing'); // it couldn't be drawn: still on this one
+        for (const b of dlg.querySelectorAll('[data-kind]')) b.classList.toggle('on', b.dataset.kind === kind);
+        return;
+      }
       if (e.target.closest('[data-save]')) { saveAll(); return toast(many ? `${n} images saved` : 'Image saved'); }
-      if (e.target.closest('[data-data]')) { dlg.close(); return exportSession(s, true); }
+      if (e.target.closest('[data-data]')) { dlg.close(); return job.raw(); }
       if (e.target.closest('[data-share]')) {
         // All at once if the browser takes several files, else the one in view.
         const shown = [files[current()]];
@@ -388,6 +445,9 @@ async function openShare(s, a) {
       }
     });
     dlg.showModal();
+    old?.close();
+  } catch (err) {
+    toast(err.message || 'Could not draw the share image');
   } finally {
     sharing = false;
   }
@@ -856,22 +916,56 @@ function row(icon, color, label, frac, big, small, note = '') {
     <div class="row-val"><b>${big}</b><small>${small}</small></div></div>`;
 }
 
-function dashboard(s, a, readOnly) {
+// The parts a session's screen and a day's page have in common.
+function heroHTML(a, dur, chip, animateFrom) {
   const t = a?.totals;
-  const dur = s ? (a ? t.durationS : 0) : 0;
-  const kcal = kcalFor(t);
   const ring = ringSVG({
     bins: a?.bins,
     binS: a?.binS || 1,
     durationS: dur,
     goalS: ringGoal(dur),
-    animateFrom: entering ? 0 : ringRunsShown,
+    animateFrom,
     badges: {
       [ACT.JUMP]: skillArt('bounce', 'badge-art'),
       [ACT.MOVE]: skillArt('walk', 'badge-art'),
       [ACT.REST]: skillArt('rest', 'badge-art'),
     },
   });
+  const bigText = t ? num(t.jumps) : '0';
+  return `<section class="hero">
+    <div class="ring-wrap">${ring}
+      <div class="ring-center">
+        <div class="big" data-len="${bigText.length}" data-value="${t ? t.jumps : 0}">${bigText}</div>
+        <div class="sub">jumps${t?.doubleUnders ? ` · <b>${t.doubleUnders}</b> double unders` : ''}</div>
+        ${chip}
+      </div>
+    </div>
+    <div class="ring-legend"><span><i style="background:${COLORS.jump}"></i>Jumping <b>${t ? mmss(t.jumpTimeS) : '0:00'}</b></span><span><i style="background:${COLORS.move}"></i>Moving <b>${t ? mmss(t.moveTimeS) : '0:00'}</b></span><span><i style="background:${COLORS.rest}"></i>Resting <b>${t ? mmss(t.restTimeS) : '0:00'}</b></span></div>
+  </section>`;
+}
+
+function numberRowsHTML(t, dur, kcal, has, note) {
+  // Jump time can't be more than the session (a safety net: analysis.js keeps them in step).
+  const jumpS = Math.min(t?.jumpTimeS || 0, dur);
+  return `<div class="rows">
+    ${row(ICON.timer, COLORS.jump, 'Jump time', dur ? jumpS / dur : 0, mmss(jumpS), has ? `of ${mmss(dur)}` : '', note)}
+    ${row(ICON.fire, COLORS.progress, 'Calories', (kcal || 0) / 150, kcal === null ? '–' : num(kcal), 'kcal', kcal === null ? 'add weight in Profile' : 'estimate')}
+    ${row(ICON.gauge, COLORS.rest, 'Speed', (t?.avgJpm || 0) / 200, t ? Math.round(t.avgJpm) : 0, '/min', `best ${t ? Math.round(t.bestJpm10s) : 0}`)}
+    ${row(ICON.streak, COLORS.progress, 'Longest streak', (t?.longestStreak || 0) / 300, t ? num(t.longestStreak) : 0, 'jumps')}
+    ${row(ICON.up, COLORS.move, 'Jump height', (t?.avgHeightCm || 0) / 15, t ? one(t.avgHeightCm) : '0.0', 'cm', `max ${t ? one(t.maxHeightCm) : '0.0'} cm`)}
+    ${row(ICON.double, COLORS.rest, 'Double unders', (t?.doubleUnders || 0) / 100, t ? t.doubleUnders : 0, 'jumps')}
+    ${row(ICON.impact, COLORS.jump, 'Landing force', (t?.avgImpactG || 0) / 10, t ? one(t.avgImpactG) : '0.0', 'g', 'average')}
+  </div>`;
+}
+
+const speedLegend = () => `<div class="legend"><span><i style="background:${COLORS.jump}"></i>jumping</span><span><i style="background:${COLORS.move}"></i>moving</span><span><i style="background:${COLORS.rest}"></i>resting</span><span><i style="background:${COLORS.nodata}"></i>no data</span></div>`;
+
+// Set rows, newest first. startOf(set): the text for when it began.
+const setRowsHTML = (bouts, startOf) => bouts.map((b, k) => `<div class="set">${skillArt(b.skill, 'set-art')}<div class="set-main"><b>Set ${k + 1} · ${SKILLS[b.skill].name}</b><small>${startOf(b)} · ${mmss(b.durationS)} · ${Math.round(b.jpm)}/min · ${one((9.81 * b.airtime * b.airtime) / 8 * 100)} cm</small></div><div class="set-val">${b.jumps}${b.doubles && b.skill === 'mixed' ? `<small>${b.doubles} DU</small>` : '<small>jumps</small>'}</div></div>`).reverse();
+
+function dashboard(s, a, readOnly) {
+  const t = a?.totals;
+  const dur = s ? (a ? t.durationS : 0) : 0;
   const c = readOnly ? null : coach(a, s);
   if (c) coachShown = c;
   // Today has no button row: the middle button connects the band, or shares once it is connected.
@@ -882,44 +976,25 @@ function dashboard(s, a, readOnly) {
   const over = !!s && s.meta.status !== 'active';
   const noJumps = over && !t?.jumps;
   const none = (text) => `<p class="muted empty">${text}</p>`;
-  const bigText = t ? num(t.jumps) : '0';
-  // Jump time can't be more than the session (a safety net: analysis.js keeps them in step).
-  const jumpS = Math.min(t?.jumpTimeS || 0, dur);
   const statusPill = readOnly
     ? `<span class="chip">${when(s.meta.startedAt)}</span>`
     : s && recording() && bandLinked()
       ? `<span class="chip live" ${phase()}>Live · ${mmss(dur)}</span>`
       : `<span class="chip">${!bandLinked() ? 'Not connected' : s ? 'Saved' : 'Ready'}</span>`;
   return `
-  <section class="hero">
-    <div class="ring-wrap">${ring}
-      <div class="ring-center">
-        <div class="big" data-len="${bigText.length}" data-value="${t ? t.jumps : 0}">${bigText}</div>
-        <div class="sub">jumps${t?.doubleUnders ? ` · <b>${t.doubleUnders}</b> double unders` : ''}</div>
-        ${readOnly ? `<span class="chip">${mmss(dur)}</span>` : liveChip(a)}
-      </div>
-    </div>
-    <div class="ring-legend"><span><i style="background:${COLORS.jump}"></i>Jumping <b>${t ? mmss(t.jumpTimeS) : '0:00'}</b></span><span><i style="background:${COLORS.move}"></i>Moving <b>${t ? mmss(t.moveTimeS) : '0:00'}</b></span><span><i style="background:${COLORS.rest}"></i>Resting <b>${t ? mmss(t.restTimeS) : '0:00'}</b></span></div>
-  </section>
+  ${heroHTML(a, dur, readOnly ? `<span class="chip">${mmss(dur)}</span>` : liveChip(a), entering ? 0 : ringRunsShown)}
   ${readOnly
     ? `<div class="actions"><button class="pill dark" data-act="share-view">${ICON.share}<span>Share</span></button><button class="round" data-act="export-view" title="Download data (CSV + JSON)" aria-label="Download data (CSV + JSON)">${ICON.download}</button><button class="round" data-act="delete-view" title="Delete" aria-label="Delete">${ICON.trash}</button></div>`
     : ''}
   ${c ? coachHTML(c) : ''}
+  ${readOnly ? '' : todaySoFarHTML(s)}
 
   <div class="section-head"><h2>Session numbers</h2>${statusPill}</div>
-  <div class="rows">
-    ${row(ICON.timer, COLORS.jump, 'Jump time', dur ? jumpS / dur : 0, mmss(jumpS), s ? `of ${mmss(dur)}` : '', s ? 'of the session' : 'no session yet')}
-    ${row(ICON.fire, COLORS.progress, 'Calories', (kcal || 0) / 150, kcal === null ? '–' : num(kcal), 'kcal', kcal === null ? 'add weight in Profile' : 'estimate')}
-    ${row(ICON.gauge, COLORS.rest, 'Speed', (t?.avgJpm || 0) / 200, t ? Math.round(t.avgJpm) : 0, '/min', `best ${t ? Math.round(t.bestJpm10s) : 0}`)}
-    ${row(ICON.streak, COLORS.progress, 'Longest streak', (t?.longestStreak || 0) / 300, t ? num(t.longestStreak) : 0, 'jumps')}
-    ${row(ICON.up, COLORS.move, 'Jump height', (t?.avgHeightCm || 0) / 15, t ? one(t.avgHeightCm) : '0.0', 'cm', `max ${t ? one(t.maxHeightCm) : '0.0'} cm`)}
-    ${row(ICON.double, COLORS.rest, 'Double unders', (t?.doubleUnders || 0) / 100, t ? t.doubleUnders : 0, 'jumps')}
-    ${row(ICON.impact, COLORS.jump, 'Landing force', (t?.avgImpactG || 0) / 10, t ? one(t.avgImpactG) : '0.0', 'g', 'average')}
-  </div>
+  ${numberRowsHTML(t, dur, kcalFor(t), !!s, s ? 'of the session' : 'no session yet')}
 
   <div class="card"><div class="card-head"><h3>Speed</h3><span>jumps / min over the session</span></div>
     ${noJumps ? none('No jumps in this session, so there’s no speed to chart. If you were skipping, wear the band snug on the outside of your ankle.') : `${a ? speedSVG(a.speedSeries, a.bins, a.binS, t.durationS) : speedSVG([], null, 1, 60)}
-    <div class="legend"><span><i style="background:${COLORS.jump}"></i>jumping</span><span><i style="background:${COLORS.move}"></i>moving</span><span><i style="background:${COLORS.rest}"></i>resting</span><span><i style="background:${COLORS.nodata}"></i>no data</span></div>`}
+    ${speedLegend()}`}
   </div>
 
   <div class="card"><div class="card-head"><h3>Rhythm</h3><span>last 48 jumps · bar height = jump height</span></div>
@@ -930,10 +1005,30 @@ function dashboard(s, a, readOnly) {
   <div class="card"><div class="card-head"><h3>Jumps per minute</h3><span>each bar = one minute</span></div>${noJumps ? none('No jumps in any minute.') : perMinuteSVG(a?.perMinute || [])}</div>
 
   <div class="card"><div class="card-head"><h3>Sets</h3><span>${bouts.length ? `${bouts.length} ${over ? plural(bouts.length, 'set') : 'so far'} · newest first` : over ? 'none' : 'none yet'}</span></div>
-    ${bouts.length ? `<div class="sets">${bouts.slice().reverse().map((b, k) => `<div class="set">${skillArt(b.skill, 'set-art')}<div class="set-main"><b>Set ${bouts.length - k} · ${SKILLS[b.skill].name}</b><small>${mmss(b.start)} · ${mmss(b.durationS)} · ${Math.round(b.jpm)}/min · ${one((9.81 * b.airtime * b.airtime) / 8 * 100)} cm</small></div><div class="set-val">${b.jumps}${b.doubles && b.skill === 'mixed' ? `<small>${b.doubles} DU</small>` : '<small>jumps</small>'}</div></div>`).join('')}</div>` : none(over ? 'No sets in this session.' : 'Sets appear after 3 jumps in a row.')}
+    ${bouts.length ? `<div class="sets">${setRowsHTML(bouts, (b) => mmss(b.start)).join('')}</div>` : none(over ? 'No sets in this session.' : 'Sets appear after 3 jumps in a row.')}
   </div>
   ${readOnly ? markersCard(s) : `<div class="card"><div class="card-head"><h3>Live sensor</h3><span>total acceleration · last 4 s</span></div><div id="spark">${sparkSVG(state.live)}</div><div class="mono" id="sparkInfo"></div></div>`}
   <p class="foot muted">Skill labels are a first guess (beta). They get trained on your filmed sessions.</p>`;
+}
+
+// Today: the day's total under the coach, since the ring above it is only the current session. Shown as soon
+// as it says more than the ring does: other sessions today, or no session on screen (band not connected).
+function todaySoFarHTML(s) {
+  const key = dayKey(Date.now());
+  const list = pastSessions.filter((m) => dayKey(m.startedAt) === key && !shortSession(m));
+  if (!list.some((m) => m.id !== s?.meta.id && m.summary.jumps)) return '';
+  return dayTotalCardHTML(key, list, recording() ? 'Earlier today' : 'Today so far');
+}
+// act = false for the style guide's copy (not pressable).
+function dayTotalCardHTML(key, list, title, act = true) {
+  const t = dayTotals(list);
+  const jumped = list.filter((m) => m.summary?.jumps).reverse(); // earliest first
+  const stat = (v, unit, label) => `<div><b>${v}${unit ? `<i>${unit}</i>` : ''}</b><small>${label}</small></div>`;
+  return `<section class="card day-total"><div class="card-head"><h3>${title}</h3><span>${num(t.sessions)} ${plural(t.sessions, 'session')}</span></div>
+    <div class="day-total-num"><b>${num(t.jumps)}</b><span>${plural(t.jumps, 'jump')}${t.doubleUnders ? ` · ${num(t.doubleUnders)} double ${plural(t.doubleUnders, 'under')}` : ''}</span></div>
+    ${jumped.length > 1 ? `<div class="day-split" aria-hidden="true">${jumped.map((m) => `<i style="flex-grow:${m.summary.jumps}"></i>`).join('')}</div>` : ''}
+    <div class="day-stats">${stat(mmss(t.jumpTimeS), '', 'jump time')}${stat(Math.round(t.avgJpm), '/min', 'average speed')}${stat(num(t.longestStreak), '', 'longest streak')}</div>
+    <div class="btn-grid"><button class="pill dark"${act ? ` data-act="share-day:${key}"` : ''}>${ICON.share}<span>Share day</span></button><button class="pill soft"${act ? ` data-act="day:${key}"` : ''}><span>See the day</span></button></div></section>`;
 }
 
 function markersCard(s) {
@@ -1288,6 +1383,55 @@ function sessionRowHTML(m, act = true) {
     <div class="hist-main"><div class="hist-top"><b>${title}</b>${sessionTags(m)}</div><small>${sub}</small></div><span class="hist-go">${ICON.chevron}</span></button>`;
 }
 
+// First start to last end.
+const daySpan = (sessions) => ({
+  from: Math.min(...sessions.map((m) => m.startedAt)),
+  to: Math.max(...sessions.map((m) => m.endedAt || m.startedAt + ((m.n || 0) / (m.hz || 200)) * 1000)),
+});
+
+// The day as one: its finished sessions analysed one at a time (raw data is large) and joined. A session's
+// analysis is kept, so coming back to the day is instant. The sessions come back with their numbers fresh from
+// the analysis, so the rows add up to the total above them.
+// missing: sessions only in the account so far; then there is no joined analysis yet.
+const analysed = new Map(); // id → { n, analysis }
+async function loadDay(key) {
+  const all = (await store.listSessions()).filter((m) => dayKey(m.startedAt) === key && m.status !== 'active');
+  let list = all.some((m) => !m.demo) ? all.filter((m) => !m.demo) : all;
+  if (list.some((m) => !shortSession(m))) list = list.filter((m) => !shortSession(m));
+  list.reverse(); // earliest first
+  const missing = list.filter((m) => m.remote);
+  if (missing.length || !list.length || !joining.mergeAnalyses) return { sessions: list, missing, analysis: null };
+  const parts = [];
+  for (const m of list) {
+    let hit = analysed.get(m.id);
+    if (hit?.n !== m.n) {
+      const s = await store.loadSession(m.id);
+      if (!s) continue; // deleted meanwhile
+      hit = { n: m.n, analysis: analyze(s.analysisInput(), state.params) };
+      if (analysed.size > 30) analysed.clear();
+      analysed.set(m.id, hit);
+    }
+    parts.push({ meta: { ...m, summary: summarize(hit.analysis) }, analysis: hit.analysis, startedAt: m.startedAt });
+  }
+  return { sessions: parts.map((p) => p.meta), missing, analysis: parts.length ? joining.mergeAnalyses(parts) : null };
+}
+
+// Fetch a day's sessions that are only in the account, then show the full page. One go per visit: after a
+// failure the page offers to try again.
+async function fetchDay(key, missing) {
+  const mine = (state.dayFetch = { key, failed: '' });
+  try {
+    for (const m of missing) {
+      if (state.dayFetch !== mine) return; // left the day
+      await cloud.download(m.id);
+    }
+  } catch (err) {
+    mine.failed = err.message;
+  }
+  if (state.dayFetch === mine && state.tab === 'day' && state.day === key) render();
+}
+
+// The totals alone, from the saved summaries: until the day's recordings are on this phone.
 function daySummaryHTML(t) {
   const tile = (v, unit, label) => `<div><b>${v}${unit && v !== '–' ? `<i>${unit}</i>` : ''}</b><small>${label}</small></div>`;
   const big = num(t.jumps);
@@ -1349,19 +1493,45 @@ async function dayView(key) {
   const label = dayLabel(key);
   const d = keyDate(key);
   const date = d.toLocaleDateString(undefined, label === 'Today' || label === 'Yesterday' ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long', year: 'numeric' });
-  const first = Math.min(...sessions.map((m) => m.startedAt));
-  const last = Math.max(...sessions.map((m) => m.endedAt || m.startedAt + ((m.n || 0) / (m.hz || 200)) * 1000));
-  const span = clockTime(first) === clockTime(last) ? ` · ${clockTime(first)}` : ` · ${clockTime(first)} to ${clockTime(last)}`;
+  const { from, to } = daySpan(sessions);
+  const span = clockTime(from) === clockTime(to) ? ` · ${clockTime(from)}` : ` · ${clockTime(from)} to ${clockTime(to)}`;
+  const day = await loadDay(key);
+  const fresh = new Map(day.sessions.map((m) => [m.id, m]));
   const main = sessions.filter((m) => !shortSession(m));
   const short = main.length ? sessions.filter(shortSession) : [];
-  const shown = main.length ? main : sessions;
-  return `<button class="back" data-act="back:history">${ICON.back}<span>History</span></button>
-  <div class="page-head"><h1>${label}</h1><p class="muted">${date}${span}</p></div>
-  ${daySummaryHTML(dayTotals(sessions))}
-  ${daySessionsChartHTML(sessions)}
+  const shown = (main.length ? main : sessions).map((m) => fresh.get(m.id) || m);
+  const a = day.analysis, t = a?.totals;
+  const head = `<button class="back" data-act="back:${state.dayFrom}">${ICON.back}<span>${state.dayFrom === 'today' ? 'Back' : 'History'}</span></button>
+  <div class="page-head"><h1>${label}</h1><p class="muted">${date}${span}</p></div>`;
+  const list = `${daySessionsChartHTML(shown)}
   <div class="section-head day-list-head"><h2>Sessions</h2><span class="chip">newest first</span></div>
   <div class="hist-list">${shown.map((m) => sessionRowHTML(m)).join('')}</div>
   ${short.length ? `<details class="hist-short"${state.dayShortOpen ? ' open' : ''}><summary>${short.length} short ${plural(short.length, 'session')} with no jumps</summary><div class="hist-list">${short.map((m) => sessionRowHTML(m)).join('')}</div></details>` : ''}`;
+  if (!a) {
+    if (day.missing.length && state.dayFetch?.key !== key) fetchDay(key, day.missing);
+    const failed = state.dayFetch?.key === key && state.dayFetch.failed;
+    const note = !day.missing.length ? '' : failed
+      ? `<p class="day-note muted">${esc(failed)} <button class="sheet-link" data-act="day-retry">Try again</button></p>`
+      : '<p class="day-note muted">Downloading this day from your account for its ring and charts…</p>';
+    return `${head}${daySummaryHTML(dayTotals(sessions))}${note}${list}`;
+  }
+  // Each session's calories at its own pace, as on its page.
+  const kcal = profile.weightKg ? day.sessions.reduce((n, m) => n + (kcalFor(m.summary) || 0), 0) : null;
+  const n = day.sessions.length;
+  const dur = t.durationS;
+  const sets = setRowsHTML(a.bouts, (b) => clockTime(b.at));
+  const SETS = 6;
+  return `${head}
+  ${heroHTML(a, dur, `<span class="chip">${n > 1 ? `${n} sessions · ` : ''}${mmss(dur)}</span>`, entering ? 0 : Infinity)}
+  <div class="actions"><button class="pill dark" data-act="share-day:${key}">${ICON.share}<span>Share day</span></button></div>
+  <div class="section-head"><h2>Day numbers</h2><span class="chip">${n} ${plural(n, 'session')}</span></div>
+  ${numberRowsHTML(t, dur, kcal, true, n > 1 ? 'of all sessions' : 'of the session')}
+  ${list}
+  ${t.jumps ? `<div class="card day-first-card"><div class="card-head"><h3>Speed</h3><span>${n > 1 ? 'jumps / min · dotted line = next session' : 'jumps / min over the session'}</span></div>${speedSVG(a.speedSeries, a.bins, a.binS, dur, a.breaks)}${speedLegend()}</div>
+  <div class="card"><div class="card-head"><h3>Jumps per minute</h3><span>each bar = one recorded minute</span></div>${perMinuteSVG(a.perMinute)}</div>
+  <div class="card"><div class="card-head"><h3>Sets</h3><span>${sets.length} ${plural(sets.length, 'set')} · newest first</span></div>
+    <div class="sets">${sets.slice(0, SETS).join('')}</div>
+    ${sets.length > SETS ? `<details class="hist-short"><summary>${sets.length - SETS} earlier ${plural(sets.length - SETS, 'set')}</summary><div class="sets">${sets.slice(SETS).join('')}</div></details>` : ''}</div>` : ''}`;
 }
 
 async function historyView() {
@@ -1495,7 +1665,8 @@ function componentsView() {
       const at = (h, min) => new Date(2026, 11, 19, h, min).getTime();
       const sum = (jumps, durationS, jumpTimeS, doubleUnders) => ({ jumps, durationS, jumpTimeS, avgJpm: jumps ? (jumps / jumpTimeS) * 60 : 0, bestJpm10s: 164, doubleUnders, longestStreak: 212, sets: 6, maxHeightCm: 14.2 });
       const day = [{ id: 'a', startedAt: at(17, 5), summary: sum(1482, 1560, 630, 52) }, { id: 'b', startedAt: at(8, 40), summary: sum(326, 420, 140, 0) }];
-      return `<div class="hist-list">${dayCardHTML({ key: dayKey(at(12, 0)), sessions: day }, false)}${sessionRowHTML({ ...day[0], demo: true }, false)}</div>`;
+      return `<div class="hist-list">${dayCardHTML({ key: dayKey(at(12, 0)), sessions: day }, false)}${sessionRowHTML({ ...day[0], demo: true }, false)}</div>
+      ${cap('Today · the day’s total')}${dayTotalCardHTML(dayKey(at(12, 0)), day, 'Today so far', false)}`;
     })()}`)}
   ${sec('Inputs', `<div class="card">${cap('Segmented control')}<div class="seg"><button class="on">Auto</button><button>Light</button><button>Dark</button></div>
     ${cap('Slider · value bubble · filled track')}<label class="slider"><span>Landing above</span><input type="range" min="1.2" max="5" step="0.1" value="2" style="--p:21%"><b>2 g</b></label>
@@ -1519,7 +1690,7 @@ function renderChrome() {
   const label = !state.band ? 'Connect' : st === 'connected' ? state.band.name : st === 'reconnecting' ? 'Reconnecting…' : st === 'connecting' ? 'Connecting…' : 'Connect';
   pill.className = `conn ${st}`;
   pill.innerHTML = `<i></i><span>${label}</span>`;
-  const navTab = state.tab === 'session' || state.tab === 'day' ? 'history' : state.tab;
+  const navTab = state.tab === 'session' || state.tab === 'day' ? state.dayFrom : state.tab;
   document.querySelectorAll('.nav [data-tab], .top .icon-btn[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === navTab));
   const fab = $('#fab');
   const mode = fabMode();
@@ -1587,8 +1758,8 @@ async function render(force = false) {
     clearTimeout(slow);
     if (state.tab !== 'day') return; // left while loading
     if (!html) { // nothing left on that day: back to History, as the back gesture would go
-      if (histDepth() > 0 && history.state.tab === 'day') return traverse(-1); // popstate shows History
-      return showBack('history');
+      if (histDepth() > 0 && history.state.tab === 'day') return traverse(-1); // popstate shows the tab it came from
+      return showBack(state.dayFrom);
     }
     v.innerHTML = html;
   } else if (state.tab === 'profile') {
@@ -1668,8 +1839,8 @@ window.addEventListener('hashchange', () => {
 });
 
 // ---------- back gesture ----------
-// Android's back gesture steps back through the pages opened inside History: a session, then its day, then
-// History, then out of the app. Opening a day or a session pushes a history entry (depth 1 and 2 above the
+// Android's back gesture steps back through the pages opened inside History (or a day opened from Today): a
+// session, then its day, then the tab it came from, then out of the app. Opening a day or a session pushes a history entry (depth 1 and 2 above the
 // app's first entry). Switching tabs steps back to that first entry and replaces it, so Back from any tab
 // leaves the app. An open dialog takes the gesture first: Chrome's close watcher closes it, with no history step.
 history.scrollRestoration = 'manual'; // the scroll is put back below, once the page has its content
@@ -1698,7 +1869,7 @@ function goTab(tab) {
 
 // The page this one was opened from, scrolled where it was (with the day's short sessions still unfolded).
 async function showBack(to) {
-  state.tab = to === 'day' && state.day ? 'day' : 'history';
+  state.tab = to === 'day' && state.day ? 'day' : to === 'today' ? 'today' : 'history';
   await render();
   if (state.tab === to) window.scrollTo(0, state.backScroll?.[to] || 0);
 }
@@ -1717,10 +1888,11 @@ window.addEventListener('popstate', (e) => {
   const st = e.state?.jump ? e.state : null;
   if (st?.tab === 'day' && st.day) {
     state.day = st.day;
+    state.dayFrom = st.from || 'history'; // also set when going forward again
     return showBack('day');
   }
   if (st?.tab === 'session' && st.id) return openSession(st.id, false); // forward again
-  if (state.tab === 'day' || state.tab === 'session') return showBack('history');
+  if (state.tab === 'day' || state.tab === 'session') return showBack(state.dayFrom);
 });
 // Reopened on a day or a session (a reload, or Android bringing the page back): the app starts on Today, so
 // step back to the first entry; otherwise mark this one as it.
@@ -1788,6 +1960,7 @@ const actions = {
     // Back to the day it was opened from, scrolled where it was (render() goes on to History if it's empty now).
     return back(state.viewFrom === 'day' && state.day ? 'day' : 'history');
   },
+  'day-retry': () => { state.dayFetch = null; render(); },
   fab: () => ({ stop: stopSession, play: () => startSession(), connect: connectBand })[fabMode()](),
   catchup: () => startSession(true),
   'cycle-theme': () => cycleTheme(),
@@ -1823,15 +1996,18 @@ document.addEventListener('click', async (e) => {
   if (act === 'sendall' || act === 'glow' || act === 'share-rec') return;
   if (act.startsWith('tab:')) return goTab(act.slice(4));
   if (act.startsWith('skill:')) return openSkill(act.slice(6));
+  if (act.startsWith('share-day:')) return openDayShare(act.slice(10));
   // History lists days; a day's page lists its sessions (see openSession). Back returns to the page it came
   // from, scrolled where it was (and with the day's short sessions still unfolded).
   if (act.startsWith('day:')) {
-    if (state.tab !== 'history') return; // a second tap while the day opens
+    if (state.tab !== 'history' && state.tab !== 'today') return; // a second tap while the day opens
     state.day = act.slice(4);
-    state.backScroll = { history: window.scrollY };
+    state.dayFrom = state.tab;
+    state.dayFetch = null;
+    state.backScroll = { [state.tab]: window.scrollY };
     state.dayShortOpen = false;
     state.tab = 'day';
-    pushPage({ tab: 'day', day: state.day });
+    pushPage({ tab: 'day', day: state.day, from: state.dayFrom });
     window.scrollTo(0, 0);
     return render();
   }
@@ -1929,6 +2105,7 @@ cloud.events.addEventListener('data', async () => {
     await loadPastSessions();
   } catch {}
   if (state.tab === 'history') render(true);
+  else if (state.tab === 'today') render(); // the day's total
   else if (state.tab === 'profile') render(!document.activeElement?.matches?.('input'));
 });
 
@@ -1956,6 +2133,7 @@ initInstall(() => render());
     }
     noteAllBests(list);
     await loadPastSessions();
+    if (state.tab === 'today') render(); // the day's total
     // Release notes, once per update, for people who used Jump before (not on the landing page).
     const known = list.some((m) => !m.demo) || returning || welcomeDone() || !!localStorage.getItem('profile') || !!localStorage.getItem('badges');
     const unseen = news.unseenReleases(known);

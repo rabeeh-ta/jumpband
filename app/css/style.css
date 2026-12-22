@@ -2849,3 +2849,56 @@ input[type='range']::-moz-range-thumb {
     transition: none;
   }
 }
+
+/* the day's total on Today: a big number, how the sessions split it, three stats, share */
+.day-total-num {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-2);
+}
+.day-total-num b {
+  font-size: var(--t-hero-sm);
+  font-weight: 600;
+  letter-spacing: var(--track-tight);
+  line-height: 1;
+}
+.day-total-num span {
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 600;
+}
+.day-split {
+  display: flex;
+  gap: var(--s-1);
+  margin-top: var(--s-4);
+}
+.day-split i {
+  flex: 1 1 0;
+  min-width: 10px;
+  height: 12px;
+  border-radius: var(--r-pill);
+  background: var(--c-jump);
+}
+.day-total .day-stats {
+  margin: var(--s-4) 0;
+}
+.day-total .btn-grid {
+  margin: 0;
+}
+.day-first-card {
+  margin-top: var(--s-6);
+}
+.day-note {
+  margin: var(--s-3) 0 0;
+  font-size: var(--t-label);
+}
+.share-carousel {
+  transition: opacity var(--dur-2);
+}
+.share-carousel.is-drawing {
+  opacity: 0.4;
+}
+.day-total + .section-head {
+  margin-top: var(--s-6);
+}

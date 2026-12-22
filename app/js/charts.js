@@ -138,8 +138,9 @@ export function stripSVG(bins, binS, durationS, width = 340, height = 12) {
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-// Speed (jumps/min) over session time, with an activity strip below.
-export function speedSVG(series, bins, binS, durationS) {
+// Speed (jumps/min) over session time, with an activity strip below. breaks: seconds where a day's next
+// session starts, each marked with an upright line.
+export function speedSVG(series, bins, binS, durationS, breaks = []) {
   const W = 340, H = 150, padL = 30, padB = 22, padT = 10;
   const ok = (p) => Number.isFinite(p.jpm);
   const pts = series.filter(ok);
@@ -156,6 +157,7 @@ export function speedSVG(series, bins, binS, durationS) {
     out += `<line x1="${padL}" x2="${W - 6}" y1="${f(Y(v))}" y2="${f(Y(v))}" style="stroke:${COLORS.track}" stroke-dasharray="3 5"/>`;
     out += `<text x="${padL - 6}" y="${f(Y(v) + 4)}" text-anchor="end" class="axis">${v}</text>`;
   }
+  for (const t of breaks) out += `<line x1="${f(X(t))}" x2="${f(X(t))}" y1="${padT}" y2="${H - padB + 10}" style="stroke:${COLORS.muted}" stroke-width="1.4" stroke-dasharray="2 3"/>`;
   // Line segments, broken where there is no jumping.
   let seg = [];
   const segs = [];

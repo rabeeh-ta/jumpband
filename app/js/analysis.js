@@ -333,3 +333,58 @@ export function analyze(data, params = {}) {
     current: { state, jpm: liveJpm, streak: inBout ? lastBout.jumps : 0, skill: inBout ? lastBout.skill : null },
   };
 }
+
+// One day from its sessions' analyses, in the same shape analyze() returns, so the dashboard and the share
+// images draw a day like a session. parts: [{ analysis, startedAt }], earliest first. The sessions are laid
+// end to end (the time between them isn't part of the day); `breaks` holds where each later one starts, in
+// seconds. Nothing is detected again: a set never spans two sessions, and the day's numbers are its sessions'.
+export function mergeAnalyses(parts) {
+  const bins = [], bouts = [], speedSeries = [], breaks = [], skills = {};
+  const sum = { durationS: 0, jumpTimeS: 0, moveTimeS: 0, restTimeS: 0, nodataS: 0 };
+  let off = 0, best = 0, maxH = 0;
+  parts.forEach(({ analysis: a, startedAt }, session) => {
+    if (session) {
+      breaks.push(off);
+      speedSeries.push({ t: off, jpm: null }); // the speed line stops at a break
+    }
+    for (const b of a.bins) bins.push(b);
+    for (const p of a.speedSeries) speedSeries.push({ t: p.t + off, jpm: p.jpm });
+    for (const b of a.bouts) {
+      bouts.push({
+        ...b, session, at: startedAt + b.start * 1000, start: b.start + off, end: b.end + off,
+        landings: b.landings.map((l) => ({ ...l, t: l.t + off })),
+      });
+    }
+    for (const [k, s] of Object.entries(a.skills)) {
+      const d = (skills[k] ||= { jumps: 0, timeS: 0, sets: 0 });
+      d.jumps += s.jumps; d.timeS += s.timeS; d.sets += s.sets;
+    }
+    for (const k in sum) sum[k] += a.totals[k];
+    best = Math.max(best, a.totals.bestJpm10s);
+    maxH = Math.max(maxH, a.totals.maxHeightCm);
+    off += a.bins.length * a.binS;
+  });
+  const landings = bouts.flatMap((b) => b.landings);
+  const perMinute = new Array(Math.ceil(off / 60)).fill(0);
+  for (const l of landings) perMinute[Math.floor(l.t / 60)] += l.jumps;
+  const boutTime = bouts.reduce((s, b) => s + b.durationS, 0);
+  const airtime = median(landings.filter((l) => l.kind !== 'alt').map((l) => l.airtime));
+  return {
+    landings, bouts, bins, binS: parts[0]?.analysis.binS || 1, speedSeries, perMinute, skills, breaks,
+    totals: {
+      ...sum,
+      jumps: bouts.reduce((s, b) => s + b.jumps, 0),
+      landings: landings.length,
+      sets: bouts.length,
+      avgJpm: boutTime > 0 ? (bouts.reduce((s, b) => s + b.jumps - b.landings[0].jumps, 0) * 60) / boutTime : 0,
+      bestJpm10s: best,
+      longestStreak: bouts.reduce((m, b) => Math.max(m, b.jumps), 0),
+      doubleUnders: bouts.reduce((s, b) => s + b.doubles, 0),
+      avgAirtimeS: airtime,
+      avgHeightCm: heightCm(airtime),
+      maxHeightCm: maxH,
+      avgImpactG: median(landings.map((l) => l.peakG)),
+    },
+    current: { state: ACT.NODATA, jpm: null, streak: 0, skill: null },
+  };
+}

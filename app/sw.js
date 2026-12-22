@@ -3,7 +3,7 @@
 // with the app: they are saved at install and answered from the phone, never downloaded again until a new
 // release (a new CACHE name) installs them fresh. So bump CACHE whenever an asset changes.
 
-const CACHE = 'jump-shell-v37';
+const CACHE = 'jump-shell-v38';
 const SHELL = [
   './',
   'index.html',

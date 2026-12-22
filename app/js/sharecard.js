@@ -6,6 +6,8 @@
 //   4 Skills and bests: jumps per skill, personal bests against earlier sessions, badges won
 // A slide with nothing to show is left out (no jumps: only the summary). Every number comes from the
 // session's analysis or from the earlier sessions' saved summaries that app.js passes in.
+// A whole day shares the same way (`day`, with its sessions' analyses joined by mergeAnalyses): slide 2 then
+// marks where each session starts and lists the sessions, and the bests compare with earlier days.
 
 import { ringSVG } from './charts.js';
 import { ACT, SKILLS } from './analysis.js';
@@ -18,6 +20,7 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart
 const num = (x) => Math.round(x).toLocaleString();
 const one = (x) => (Math.round(x * 10) / 10).toFixed(1);
 const heightCm = (air) => ((9.81 * air * air) / 8) * 100; // same as analysis.js and the dashboard
+const clock = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 const plural = (n, word) => `${word}${n === 1 ? '' : 's'}`;
 
 // Colours as CSS variable names (resolved per theme by colorResolver).
@@ -173,11 +176,12 @@ function background(S) {
 
 // Logo + name on the left, the session's date on the right: the same on every slide.
 function header(S) {
-  const { ctx, col, assets, session } = S;
+  const { ctx, col, assets, session, day } = S;
   if (assets.logo) ctx.drawImage(assets.logo, PAD - 6, 58, 88, 88);
   text(ctx, 'Jump', PAD + 92, 122, { size: 56, weight: 800, color: col('ink') });
   const d = new Date(session.meta.startedAt);
-  const date = `${d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
+  const n = day?.sessions.length;
+  const date = `${d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · ${n > 1 ? `${n} sessions` : clock(d)}`;
   setFont(ctx, 700, 30);
   const dw = ctx.measureText(date).width + 56;
   box(ctx, W - PAD - dw, 72, dw, 62, 31, col('surface'));
@@ -255,7 +259,7 @@ function summarySlide(S) {
 
   // Three stat tiles, coloured like the dashboard rows.
   const tiles = [
-    ['c-jump', 'Jump time', mmss(t.jumpTimeS || 0), `of ${mmss(t.durationS || 0)} session`],
+    ['c-jump', 'Jump time', mmss(t.jumpTimeS || 0), S.day ? `of ${mmss(t.durationS || 0)} recorded` : `of ${mmss(t.durationS || 0)} session`],
     ['c-rest', 'Speed', `${Math.round(t.avgJpm || 0)}`, `/min · best ${Math.round(t.bestJpm10s || 0)}`],
     ['c-progress', 'Longest streak', num(t.longestStreak || 0), 'jumps in a row'],
   ];
@@ -275,13 +279,16 @@ summarySlide.label = 'Summary';
 // ---------- slide 2: over the session ----------
 
 function overTimeSlide(S) {
-  const { a, t } = S;
+  const { a, t, day } = S;
   const sets = a.bouts.length;
-  title(S, 'Over the session', `${mmss(t.durationS || 0)} session · ${num(t.jumps)} ${plural(t.jumps, 'jump')} in ${sets} ${plural(sets, 'set')}`);
+  const jumps = `${num(t.jumps)} ${plural(t.jumps, 'jump')} in ${sets} ${plural(sets, 'set')}`;
+  if (day) title(S, 'Over the day', `${clock(day.from)} to ${clock(day.to)} · ${jumps}`);
+  else title(S, 'Over the session', `${mmss(t.durationS || 0)} session · ${jumps}`);
   const g = 24, h1 = 392, h2 = 206, h3 = BOTTOM - TOP - h1 - h2 - 2 * g;
   speedCard(S, TOP, h1);
   timelineCard(S, TOP + h1 + g, h2);
-  perMinuteCard(S, TOP + h1 + h2 + 2 * g, h3);
+  if (day?.sessions.length > 1) sessionsCard(S, TOP + h1 + h2 + 2 * g, h3);
+  else perMinuteCard(S, TOP + h1 + h2 + 2 * g, h3);
 }
 overTimeSlide.label = 'Over the session';
 
@@ -311,6 +318,17 @@ function speedCard(S, y, h) {
     ctx.lineTo(R, Y(v));
     ctx.stroke();
     text(ctx, String(v), L - 14, Y(v) + 8, { size: 22, weight: 600, color: col('muted'), align: 'right' });
+  }
+  ctx.setLineDash([]);
+  // A day: an upright line where each later session starts.
+  ctx.strokeStyle = col('muted');
+  ctx.lineWidth = 3;
+  ctx.setLineDash([4, 8]);
+  for (const s of a.breaks || []) {
+    ctx.beginPath();
+    ctx.moveTo(X(s), T);
+    ctx.lineTo(X(s), B);
+    ctx.stroke();
   }
   ctx.setLineDash([]);
   // Line segments, broken where there is no jumping; the area under each in the jump colour.
@@ -401,6 +419,32 @@ function perMinuteCard(S, y, h) {
   });
   const step = [1, 2, 5, 10, 15, 30, 60].find((s) => s * bw >= 60) || 60;
   for (let k = 0; k < n; k += step) text(ctx, `${k}m`, L + k * bw + bw / 2, y + h - 18, { size: 22, weight: 600, color: col('muted'), align: 'center' });
+}
+
+// A day's sessions side by side, earliest first. More than 4: the 3 biggest, then one tile for the rest.
+function sessionsCard(S, y, h) {
+  const { ctx, col, day } = S;
+  box(ctx, PAD, y, CW, h, 36, col('surface'));
+  cardHead(S, PAD, y, CW, 'Sessions', 'earliest first');
+  let shown = day.sessions, rest = [];
+  if (shown.length > 4) {
+    const keep = new Set([...shown].sort((p, q) => q.jumps - p.jumps).slice(0, 3));
+    rest = shown.filter((s) => !keep.has(s));
+    shown = shown.filter((s) => keep.has(s));
+  }
+  const tiles = shown.map((s) => [clock(s.startedAt), s.jumps, `${mmss(s.jumpTimeS)} jumping`, 'c-jump', 'on-c']);
+  if (rest.length) tiles.push([`+ ${rest.length} more`, rest.reduce((n, s) => n + s.jumps, 0), `${mmss(rest.reduce((n, s) => n + s.jumpTimeS, 0))} jumping`, 'fill', 'ink']);
+  const gap = 14, L = PAD + 28, tw = (CW - 56 - gap * (tiles.length - 1)) / tiles.length, ty = y + 84, th = h - 84 - 26;
+  tiles.forEach(([when, jumps, sub, fill, ink], k) => {
+    const x = L + k * (tw + gap), w = tw - 40;
+    box(ctx, x, ty, tw, th, 26, col(fill));
+    text(ctx, when, x + 20, ty + 36, { size: 24, weight: 700, color: col(ink), maxW: w });
+    const vw = text(ctx, num(jumps), x + 20, ty + 84, { size: 48, weight: 800, maxW: w * 0.68 });
+    text(ctx, ` ${plural(jumps, 'jump')}`, x + 20 + vw, ty + 84, { size: 24, weight: 700, maxW: w - vw });
+    ctx.globalAlpha = 0.75;
+    text(ctx, sub, x + 20, ty + 116, { size: 22, weight: 600, maxW: w });
+    ctx.globalAlpha = 1;
+  });
 }
 
 // ---------- slide 3: sets ----------
@@ -520,7 +564,8 @@ function skillsSlide(S) {
   const { ctx, col, a, t, assets, history } = S;
   const earlier = history?.earlier || [];
   const won = (history?.badges || []).filter((b) => b?.name).slice(0, 3);
-  title(S, 'Skills & bests', earlier.length ? `Compared with your ${num(earlier.length)} earlier ${plural(earlier.length, 'session')}` : 'Your first tracked session: the numbers to beat');
+  const noun = S.day ? 'day' : 'session';
+  title(S, 'Skills & bests', earlier.length ? `Compared with your ${num(earlier.length)} earlier ${plural(earlier.length, noun)}` : `Your first tracked ${noun}: the numbers to beat`);
 
   // Per skill: jumps, sets, time and double unders, biggest first.
   const du = {};
@@ -700,7 +745,9 @@ async function loadAssets(col, a, goalS, history, slides) {
 // Renders the slides and resolves to a list of PNG blobs, in carousel order. Each blob carries a
 // `label` (Summary, Over the session, …). `analysis` is the app's analyze() result (or null);
 // `history` = { earlier: [summary of each earlier session], badges: [{ name, desc, art }] won in this one }.
-export async function renderShareSlides({ session, analysis, goalS = 1800, history = null, max = Infinity }) {
+// A day also passes `day` = { from, to, sessions: [{ startedAt, jumps, jumpTimeS }] }, its analyses joined in
+// `analysis`, and earlier days in history.earlier.
+export async function renderShareSlides({ session, analysis, goalS = 1800, history = null, day = null, max = Infinity }) {
   const col = colorResolver();
   try {
     await Promise.all([`800 200px ${FONT}`, `700 40px ${FONT}`, `600 30px ${FONT}`].map((f) => document.fonts.load(f).catch(() => {})));
@@ -718,14 +765,14 @@ export async function renderShareSlides({ session, analysis, goalS = 1800, histo
       canvas.height = H;
       const ctx = canvas.getContext('2d');
       ctx.textBaseline = 'alphabetic';
-      const S = { ctx, col, a, t, session, goalS, assets, history };
+      const S = { ctx, col, a, t, session, goalS, assets, history, day };
       background(S);
       header(S);
       slides[k](S);
       footer(S, k, slides.length);
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
       if (!blob) continue;
-      blob.label = slides[k].label;
+      blob.label = day && slides[k] === overTimeSlide ? 'Over the day' : slides[k].label;
       out.push(blob);
     }
     return out;

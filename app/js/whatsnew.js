@@ -6,6 +6,20 @@
 
 export const RELEASES = [
   {
+    id: '2026-12-22-whole-day',
+    date: '22 Dec 2026',
+    title: 'Your whole day, together',
+    art: [
+      { src: '/assets/moves/mixed.webp', still: '/assets/skills/mixed.webp', label: 'Singles + doubles' },
+      { src: '/assets/moves/bounce.webp', still: '/assets/skills/bounce.webp', label: 'Basic bounce' },
+    ],
+    items: [
+      { icon: 'calendar', title: 'A day like a session', text: 'Every day in History now has its own ring, numbers, speed and sets, with all its sessions added up.' },
+      { icon: 'share', title: 'Share the whole day', text: 'Paused, or lost the band halfway? Share all of the day’s sessions as one set of images.' },
+      { icon: 'play', title: 'Today so far', text: 'The Today screen adds up the sessions you’ve already done.' },
+    ],
+  },
+  {
     id: '2026-12-22-skills-in-motion',
     date: '22 Dec 2026',
     title: 'Moves, days and a carousel',
